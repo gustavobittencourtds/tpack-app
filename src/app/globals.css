@@ -1,26 +1,36 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-inter);
-  --font-serif: var(--font-source-serif);
+  --font-sans: var(--font-instrument-sans);
+  --font-display: var(--font-bricolage);
 
-  --color-page: #faf9f6;
+  --color-page: #f4f7f5;
   --color-surface: #ffffff;
-  --color-ink: #1c1f2a;
-  --color-muted: #5b6070;
-  --color-line: #e3e1da;
-  --color-line-strong: #8a8d99;
+  --color-ink: #10231a;
+  --color-muted: #3f5249;
+  --color-line: #dce4de;
+  --color-line-strong: #7c8c83;
+  --color-track: #e5ece7;
 
-  --color-primary: #2f3a8f;
-  --color-primary-hover: #252e73;
-  --color-primary-soft: #eceef9;
+  /* Derivados do verde institucional (#2f9e41), que não tem contraste para texto branco. */
+  --color-brand: #0e3b22;
+  --color-brand-muted: #d9ebdf;
+  --color-brand-accent: #9fe0ae;
+  --color-primary: #14632f;
+  --color-primary-hover: #0e3b22;
+  --color-primary-soft: #e3f2e7;
   --color-on-primary: #ffffff;
+  --color-chart-high: #1e7b37;
+  --color-chart-low: #b4530a;
 
-  --color-success: #1f6f54;
-  --color-success-soft: #e6f3ee;
-  --color-warning: #8a5a00;
-  --color-warning-soft: #fbf2df;
-  --color-danger: #b3261e;
+  /* Vermelho institucional: só na marca e em alertas, nunca em resultados. */
+  --color-signal: #cd191e;
+
+  --color-success: #14632f;
+  --color-success-soft: #e3f2e7;
+  --color-warning: #7a3d05;
+  --color-warning-soft: #fbf0e3;
+  --color-danger: #b3161b;
   --color-danger-soft: #fbeae9;
 }
 
@@ -34,12 +44,15 @@
   }
 
   h1,
-  h2,
-  h3 {
-    @apply font-serif font-semibold tracking-tight text-balance;
+  h2 {
+    @apply font-display font-bold tracking-tight text-balance;
   }
 
   :focus-visible {
     @apply outline-primary outline-2 outline-offset-2;
+  }
+
+  .bg-brand :focus-visible {
+    @apply outline-white;
   }
 }

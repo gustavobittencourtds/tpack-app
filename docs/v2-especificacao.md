@@ -98,7 +98,10 @@ Trabalhos futuros previstos no artigo e como são tratados:
 
 - A apresentação explica o TPACK, o TPACK.xs e as funcionalidades em uma página pública, e cada construto tem uma explicação curta no relatório. Os avaliadores do artigo pediram mais explicação desses conceitos.
 - Ao entrar, o gestor vê um painel com rodadas abertas, taxa de resposta, prazos próximos, falhas de envio e atalho para nova rodada.
-- O visual é limpo e acadêmico, só com tema claro, acessível e adaptado a celular e computador.
+- O visual segue a [proposta aprovada](https://claude.ai/artifact/EKM2FvY6kgav6V634z4vgY): moderno, só com tema claro, acessível e adaptado a celular e computador.
+- As cores derivam da marca dos Institutos Federais. O verde institucional `#2F9E41` não tem contraste para texto branco, então fundos e botões usam `#0E3B22` e `#14632F`. O vermelho `#CD191E` fica na marca e em alertas, nunca em resultados. Os tons oficiais ainda precisam ser confirmados com o IFRS.
+- O logo do IFRS não é usado, para não sugerir um produto oficial da instituição.
+- Nos relatórios, a nota fica sempre à direita da questão ou dimensão. A lista de professores não usa tabela: em telas estreitas, cada professor vira um bloco com ações de pelo menos 44 px.
 
 ## Regras de cálculo
 

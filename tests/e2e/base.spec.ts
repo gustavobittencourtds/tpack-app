@@ -33,7 +33,8 @@ async function expectNoAccessibilityViolations(page: Page) {
 test("a página pública apresenta o sistema e é acessível", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("TPACK.xs");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Da aplicação à análise");
+  await expect(page.getByText("Questionário TPACK.xs para escolas")).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });
 

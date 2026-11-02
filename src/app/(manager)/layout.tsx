@@ -9,17 +9,17 @@ export default async function ManagerLayout({ children }: { children: ReactNode 
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="border-line bg-surface flex flex-col gap-4 border-b p-4 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:border-r md:border-b-0">
-        <div className="flex items-center justify-between gap-4 md:flex-col md:items-start">
+      <aside className="bg-brand flex flex-col gap-4 p-4 text-white md:sticky md:top-0 md:h-dvh md:w-62 md:shrink-0 md:gap-6 md:py-6">
+        <div className="flex items-center justify-between gap-4 px-2">
           <Logo />
-          <SignOutButton className="md:hidden" />
+          <SignOutButton className="hover:bg-white/10 md:hidden" />
         </div>
-        <p className="text-muted truncate text-sm">{manager.schoolName}</p>
         <ManagerNav />
-        <SignOutButton className="mt-auto hidden justify-start px-3 md:flex" />
+        <p className="text-brand-muted truncate px-3 text-sm">{manager.schoolName}</p>
+        <SignOutButton className="mt-auto hidden justify-start rounded-[10px] px-3 hover:bg-white/10 md:flex" />
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-8 md:px-10">
-        <div className="mx-auto max-w-5xl">{children}</div>
+      <main className="min-w-0 flex-1 px-4 py-10 md:px-14">
+        <div className="mx-auto max-w-270">{children}</div>
       </main>
     </div>
   );

@@ -2,11 +2,13 @@
 
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useTransition, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "./client";
 
-export function SignOutButton({ className }: { className?: string }) {
+type SignOutButtonProps = Pick<ComponentProps<typeof Button>, "className" | "variant">;
+
+export function SignOutButton({ className, variant = "ghost" }: SignOutButtonProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -19,7 +21,7 @@ export function SignOutButton({ className }: { className?: string }) {
   }
 
   return (
-    <Button variant="ghost" onClick={signOut} disabled={isPending} className={className}>
+    <Button variant={variant} onClick={signOut} disabled={isPending} className={className}>
       <LogOut aria-hidden="true" />
       Sair
     </Button>

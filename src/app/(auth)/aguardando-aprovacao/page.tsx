@@ -16,14 +16,14 @@ export default async function PendingApprovalPage() {
   const isRejected = school?.status === "REJECTED";
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-3xl">{isRejected ? "Cadastro não aprovado" : "Cadastro em análise"}</h1>
+    <div className="flex flex-col items-start gap-4">
+      <h1 className="text-4xl">{isRejected ? "Cadastro não aprovado" : "Cadastro em análise"}</h1>
       <p className="text-muted">
         {isRejected
           ? "A solicitação de acesso não foi aprovada."
           : "Você receberá um e-mail assim que o acesso for liberado."}
       </p>
-      <SignOutButton className="self-start" />
+      <SignOutButton variant="outline" />
     </div>
   );
 }

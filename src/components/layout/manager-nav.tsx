@@ -11,7 +11,7 @@ export function ManagerNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Principal" className="flex gap-1 md:flex-col">
+    <nav aria-label="Principal" className="flex flex-wrap gap-1 font-medium md:flex-col">
       {items.map(({ href, label, icon: Icon }) => {
         const isActive = pathname === href || pathname.startsWith(`${href}/`);
         return (
@@ -20,8 +20,8 @@ export function ManagerNav() {
             href={href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
-              isActive ? "bg-primary-soft text-primary" : "hover:bg-primary-soft",
+              "flex min-h-11 items-center gap-2.5 rounded-[10px] px-3",
+              isActive ? "text-brand bg-white font-semibold" : "hover:bg-white/10",
             )}
           >
             <Icon aria-hidden="true" className="size-4" />

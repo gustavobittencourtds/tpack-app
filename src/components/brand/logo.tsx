@@ -5,13 +5,16 @@ export function Logo({ className }: { className?: string }) {
   return (
     <Link
       href="/"
-      className={cn("inline-flex items-center gap-2 font-serif text-xl font-semibold", className)}
+      className={cn(
+        "font-display inline-flex min-h-11 items-center gap-2.5 text-2xl font-bold",
+        className,
+      )}
     >
-      <svg aria-hidden="true" viewBox="0 0 32 32" className="size-7">
-        <rect width="32" height="32" rx="7" className="fill-primary" />
-        <rect x="7" y="16" width="4" height="9" rx="1" fill="#fff" />
-        <rect x="14" y="7" width="4" height="18" rx="1" fill="#fff" />
-        <rect x="21" y="12" width="4" height="13" rx="1" fill="#fff" />
+      <svg aria-hidden="true" viewBox="0 0 30 30" className="size-7.5 fill-current">
+        <rect x="2" y="15" width="6" height="13" rx="2" />
+        <rect x="12" y="9" width="6" height="19" rx="2" />
+        <rect x="22" y="13" width="6" height="15" rx="2" />
+        <circle cx="5" cy="7" r="4" className="fill-signal" />
       </svg>
       TPACK
     </Link>

@@ -9,10 +9,10 @@ export default async function LoginPage() {
   if (await getCurrentSession()) redirect("/painel");
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-3xl">Entrar</h1>
-        <p className="text-muted text-sm">Acesse o painel da sua escola.</p>
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-4xl">Entrar</h1>
+        <p className="text-muted">Acesse o painel da sua escola.</p>
       </div>
       <LoginForm />
     </div>

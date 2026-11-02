@@ -9,13 +9,20 @@ export default async function AdminPage() {
   await requirePlatformAdmin();
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-8 px-4 py-8">
-      <header className="flex items-center justify-between">
-        <Logo />
-        <SignOutButton />
+    <div className="min-h-dvh">
+      <header className="bg-brand text-white">
+        <div className="mx-auto flex max-w-270 items-center justify-between gap-4 p-4">
+          <Logo />
+          <SignOutButton className="hover:bg-white/10" />
+        </div>
       </header>
-      <h1 className="text-3xl">Administração</h1>
-      <p className="text-muted">Nenhuma solicitação de acesso pendente.</p>
-    </main>
+      <main className="mx-auto flex max-w-270 flex-col gap-8 px-4 py-10">
+        <h1 className="text-[44px] leading-[1.05]">Administração</h1>
+        <section className="border-line bg-surface rounded-[18px] border p-6">
+          <h2 className="text-2xl">Solicitações de acesso</h2>
+          <p className="text-muted mt-2">Nenhuma solicitação pendente.</p>
+        </section>
+      </main>
+    </div>
   );
 }
