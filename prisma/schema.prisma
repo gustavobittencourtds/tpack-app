@@ -31,6 +31,46 @@ enum EmailStatus {
   FAILED
 }
 
+enum TeacherArea {
+  LANGUAGES
+  MATHEMATICS
+  NATURAL_SCIENCES
+  HUMAN_SCIENCES
+  COMPUTING
+  TECHNICAL_EDUCATION
+  OTHER
+}
+
+enum TeachingStage {
+  EARLY_CHILDHOOD
+  ELEMENTARY_EARLY
+  ELEMENTARY_LATE
+  HIGH_SCHOOL
+  TECHNICAL
+  HIGHER_EDUCATION
+  ADULT_EDUCATION
+  OTHER
+}
+
+model Teacher {
+  id         String         @id @default(cuid(2))
+  schoolId   String
+  name       String
+  email      String
+  area       TeacherArea?
+  stage      TeachingStage?
+  archivedAt DateTime?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, email])
+  // Permite que convites referenciem o par (id, schoolId) e o banco impeça misturar escolas.
+  @@unique([id, schoolId])
+  @@index([schoolId, archivedAt, name])
+}
+
 model School {
   id           String       @id @default(cuid(2))
   name         String
@@ -42,6 +82,7 @@ model School {
 
   reviewedBy User?          @relation("SchoolReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   members    SchoolMember[]
+  teachers   Teacher[]
   emails     EmailOutbox[]
   auditLogs  AuditLog[]
 

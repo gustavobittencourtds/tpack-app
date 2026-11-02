@@ -168,6 +168,17 @@ describe("análise de solicitações", () => {
     expect(await testDb.auditLog.count({ where: { action: "SCHOOL_APPROVED" } })).toBe(1);
   });
 
+  it("mostra primeiro as decisões mais recentes, mesmo com escolas sem data de análise", async () => {
+    const { user: admin } = await createPlatformAdmin();
+    await createManager({ schoolStatus: "APPROVED" });
+    const { school } = await createManager({ schoolStatus: "PENDING" });
+
+    await approveSchool(school.id, admin.id);
+
+    const { reviewed } = await listSchoolsForReview();
+    expect(reviewed[0]?.id).toBe(school.id);
+  });
+
   it("separa pendentes, da mais antiga para a mais nova, do histórico", async () => {
     const { school: older } = await createManager({ schoolStatus: "PENDING" });
     const { school: newer } = await createManager({ schoolStatus: "PENDING" });

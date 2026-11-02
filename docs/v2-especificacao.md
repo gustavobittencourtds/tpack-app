@@ -46,11 +46,11 @@ Trabalhos futuros previstos no artigo e como são tratados:
 
 ### Professores
 
-- O cadastro tem nome e e-mail obrigatórios, além de área do conhecimento e etapa de ensino opcionais.
+- O cadastro tem nome e e-mail obrigatórios, além de área do conhecimento e etapa de ensino opcionais. Área e etapa são listas fixas com a opção "Outra", para os filtros do relatório não dividirem o mesmo grupo por diferenças de digitação.
 - O e-mail é único dentro de cada escola.
 - A importação por CSV mostra uma prévia com linhas válidas, erros por linha e e-mails já existentes. Só grava depois da confirmação, e os duplicados são ignorados.
 - Arquivar é o padrão: tira o professor das listas e preserva os resultados.
-- A exclusão definitiva remove os dados pessoais, incluindo área e etapa, e mantém as respostas anônimas nos agregados.
+- A exclusão definitiva só vale para quem já foi arquivado. Ela remove os dados pessoais, incluindo área e etapa, e mantém as respostas anônimas nos agregados.
 
 ### Rodadas
 
@@ -93,6 +93,7 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - O resumo por construto aponta os mais altos, os mais baixos e onde o grupo diverge, sem classificar construtos em baixo, médio e alto.
 - A rodada completa é exportada em PDF e CSV. O PDF traz data, número de professores e as tabelas por dimensão, com as 6 métricas de cada questão.
 - As respostas individuais de cada professor são exportadas em PDF e CSV.
+- Os CSV exportados neutralizam células iniciadas por `=`, `+`, `-` ou `@`, porque nomes vindos de importação podem virar fórmulas ao abrir a planilha.
 
 ### Guia e telas gerais
 
@@ -198,7 +199,7 @@ Cada fase termina com testes passando e commit na branch `v2`.
 2. **Acesso:** cadastro, aprovação manual, login, recuperação de senha e isolamento por escola.
 3. **Professores:** cadastro, CSV com prévia, arquivamento e exclusão definitiva.
 4. **Instrumento e rodadas:** seed das questões, ciclo da rodada, fila de e-mails, convites, lembretes e reenvio.
-5. **Questionário:** aceite, slider, salvamento automático, revisão, envio e confirmação.
+5. **Questionário:** aceite, slider, salvamento automático, revisão, envio e confirmação. Ao terminar, o usuário cria o banco no Neon e a senha de app do Gmail para o primeiro teste real do fluxo.
 6. **Relatórios:** cálculos, gráficos, filtros, comparação, página do professor e exportações.
 7. **Acabamento:** painel, página pública, acessibilidade, teste completo do fluxo, inclusive no Safari (WebKit), e publicação na Vercel.
 8. **Validação:** repetir o checklist do Apêndice B e o questionário SUS do Apêndice C com professores, para comparar com os 86,7 pontos do artigo. Essa nota se refere à interface antiga e não pode ser atribuída à v2 sem nova aplicação.

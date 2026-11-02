@@ -130,7 +130,8 @@ export async function listSchoolsForReview() {
     }),
     db.school.findMany({
       where: { status: { not: "PENDING" } },
-      orderBy: { reviewedAt: "desc" },
+      // No Postgres, datas vazias viriam primeiro e tirariam as decisões recentes da lista.
+      orderBy: { reviewedAt: { sort: "desc", nulls: "last" } },
       take: REVIEW_HISTORY_SIZE,
       include,
     }),

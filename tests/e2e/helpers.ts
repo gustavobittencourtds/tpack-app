@@ -15,6 +15,8 @@ export async function signOut(page: Page) {
 }
 
 export async function expectNoAccessibilityViolations(page: Page) {
+  // O Next.js envia o título logo depois do conteúdo. A checagem precisa da página completa.
+  await expect(page).toHaveTitle(/TPACK/);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
 }

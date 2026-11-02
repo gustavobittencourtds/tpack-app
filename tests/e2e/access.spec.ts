@@ -52,7 +52,9 @@ test("cadastro, aprovação e primeiro acesso", async ({ page }, info) => {
   await expect(page.getByText(account.schoolName)).toBeVisible();
   await expectNoAccessibilityViolations(page);
   await page.getByRole("button", { name: `Aprovar ${account.schoolName}` }).click();
-  await expect(page.getByText("Aprovada em").first()).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: account.schoolName }).getByText("Aprovada em"),
+  ).toBeVisible();
   await signOut(page);
 
   await expect
@@ -91,7 +93,9 @@ test("recusar pede confirmação e o gestor continua sem acesso", async ({ page 
 
   await page.getByRole("button", { name: `Recusar ${account.schoolName}` }).click();
   await page.getByRole("button", { name: `Confirmar recusa de ${account.schoolName}` }).click();
-  await expect(page.getByText("Recusada em").first()).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: account.schoolName }).getByText("Recusada em"),
+  ).toBeVisible();
   await signOut(page);
 
   await signIn(page, account.email, PASSWORD);
