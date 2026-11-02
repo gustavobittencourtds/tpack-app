@@ -5,7 +5,29 @@ import {
   resetDatabase,
   testDb,
 } from "@tests/support/factories";
-import { getUserAccess } from "./service";
+import { getUserAccess, promotePlatformAdmin } from "./service";
+
+describe("promotePlatformAdmin", () => {
+  beforeEach(resetDatabase);
+
+  it("promove uma conta existente sem alterar o nome nem a senha", async () => {
+    const { user } = await createManager();
+
+    await promotePlatformAdmin(user.email.toUpperCase(), "Outro nome");
+
+    const updated = await testDb.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(updated.isPlatformAdmin).toBe(true);
+    expect(updated.name).toBe(user.name);
+    expect(await testDb.account.count({ where: { userId: user.id } })).toBe(1);
+  });
+
+  it("cria uma conta nova sem senha", async () => {
+    const user = await promotePlatformAdmin(" Nova@Example.com ", "Pessoa");
+
+    expect(user.email).toBe("nova@example.com");
+    expect(await testDb.account.count({ where: { userId: user.id } })).toBe(0);
+  });
+});
 
 describe("getUserAccess", () => {
   beforeEach(resetDatabase);

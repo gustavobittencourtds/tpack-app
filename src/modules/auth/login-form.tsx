@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -52,7 +53,12 @@ export function LoginForm() {
         <Input id="email" name="email" type="email" autoComplete="email" required />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">Senha</Label>
+        <div className="flex items-baseline justify-between gap-3">
+          <Label htmlFor="password">Senha</Label>
+          <Link href="/esqueci-a-senha" className="text-primary text-sm font-medium underline">
+            Esqueci a senha
+          </Link>
+        </div>
         <Input
           id="password"
           name="password"
@@ -61,7 +67,7 @@ export function LoginForm() {
           required
         />
       </div>
-      <Button type="submit" size="lg" disabled={isPending} className="mt-2">
+      <Button type="submit" size="lg" disabled={isPending} className="mt-1">
         {isPending ? "Entrando..." : "Entrar"}
       </Button>
     </form>

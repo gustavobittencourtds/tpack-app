@@ -14,8 +14,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      // O link do professor é uma credencial e não pode vazar pelo cabeçalho Referer.
+      // Estes links são credenciais e não podem vazar pelo cabeçalho Referer.
       { source: "/q/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/redefinir-senha", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
 };

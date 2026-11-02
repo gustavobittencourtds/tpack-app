@@ -11,6 +11,7 @@ export const buttonVariants = cva(
         outline: "border-line-strong bg-surface text-ink hover:bg-primary-soft border",
         onBrand: "text-brand hover:bg-brand-muted bg-white",
         onBrandOutline: "border-brand-accent border text-white hover:bg-white/10",
+        destructive: "bg-danger text-white hover:bg-[#8f1216]",
         ghost: "hover:bg-primary-soft",
       },
       size: {

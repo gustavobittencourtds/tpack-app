@@ -26,6 +26,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tpack_test
       BETTER_AUTH_SECRET: segredo-usado-somente-na-integracao-continua
       APP_URL: http://localhost:3000
+      EMAIL_TRANSPORT: file
+      EMAIL_OUTPUT_FILE: emails-ci.jsonl
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

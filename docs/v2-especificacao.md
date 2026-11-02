@@ -220,7 +220,7 @@ Cada fase termina com testes passando e commit na branch `v2`.
 
 - Tornar o repositório privado no GitHub.
 - Criar o projeto no Neon e fornecer as URLs de conexão no `.env`.
-- Informar o e-mail do administrador da plataforma.
+- Promover a própria conta a administrador com `npm run admin:promote`, no banco de produção.
 - Criar uma senha de app do Gmail para a v2, sem commitá-la.
 - Revisar o texto de aceite antes de publicar, de preferência com um especialista em LGPD.
 - Conseguir professores para a validação da fase 8.

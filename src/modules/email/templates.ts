@@ -1,0 +1,95 @@
+export type OutboxEmail =
+  | {
+      type: "NEW_SCHOOL_REQUEST";
+      payload: { schoolName: string; managerName: string; managerEmail: string; reviewUrl: string };
+    }
+  | { type: "SCHOOL_APPROVED"; payload: { schoolName: string; loginUrl: string } }
+  | { type: "SCHOOL_REJECTED"; payload: { schoolName: string } }
+  | { type: "ACCOUNT_ALREADY_EXISTS"; payload: { loginUrl: string; resetUrl: string } };
+
+export interface RenderedEmail {
+  subject: string;
+  text: string;
+  html: string;
+}
+
+interface EmailContent {
+  subject: string;
+  paragraphs: string[];
+  action?: { label: string; url: string };
+  footnote?: string;
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function render({ subject, paragraphs, action, footnote }: EmailContent): RenderedEmail {
+  const text = [
+    ...paragraphs,
+    ...(action ? [`${action.label}: ${action.url}`] : []),
+    ...(footnote ? [footnote] : []),
+  ].join("\n\n");
+
+  const body = paragraphs
+    .map((paragraph) => `<p style="margin:0 0 16px;line-height:1.5">${escapeHtml(paragraph)}</p>`)
+    .join("");
+  const button = action
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#14632f;color:#ffffff;font-weight:600;text-decoration:none">${escapeHtml(action.label)}</a></p>`
+    : "";
+  const note = footnote
+    ? `<p style="margin:24px 0 0;font-size:14px;line-height:1.5;color:#3f5249">${escapeHtml(footnote)}</p>`
+    : "";
+
+  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f7f5;font-family:Arial,sans-serif;color:#10231a"><div style="max-width:560px;margin:0 auto;padding:24px 16px"><div style="padding:20px 24px;border-radius:16px 16px 0 0;background:#0e3b22;color:#ffffff;font-size:20px;font-weight:700">TPACK</div><div style="padding:24px;border-radius:0 0 16px 16px;background:#ffffff">${body}${button}${note}</div></div></body></html>`;
+
+  return { subject, text, html };
+}
+
+export function renderOutboxEmail(email: OutboxEmail): RenderedEmail {
+  switch (email.type) {
+    case "NEW_SCHOOL_REQUEST":
+      return render({
+        subject: `Nova solicitação de acesso: ${email.payload.schoolName}`,
+        paragraphs: [
+          `${email.payload.managerName} (${email.payload.managerEmail}) solicitou acesso para ${email.payload.schoolName}.`,
+        ],
+        action: { label: "Analisar solicitação", url: email.payload.reviewUrl },
+      });
+    case "SCHOOL_APPROVED":
+      return render({
+        subject: "Seu acesso ao TPACK foi aprovado",
+        paragraphs: [`O acesso de ${email.payload.schoolName} foi aprovado. Você já pode entrar.`],
+        action: { label: "Entrar", url: email.payload.loginUrl },
+      });
+    case "SCHOOL_REJECTED":
+      return render({
+        subject: "Sua solicitação de acesso ao TPACK",
+        paragraphs: [`A solicitação de acesso de ${email.payload.schoolName} não foi aprovada.`],
+      });
+    case "ACCOUNT_ALREADY_EXISTS":
+      return render({
+        subject: "Tentativa de cadastro com o seu e-mail",
+        paragraphs: [
+          "Alguém tentou criar uma conta no TPACK com este e-mail, mas ele já está cadastrado. Nenhuma alteração foi feita.",
+          "Se foi você, entre com a sua senha ou redefina-a.",
+        ],
+        action: { label: "Entrar", url: email.payload.loginUrl },
+        footnote: `Esqueceu a senha? Redefina em ${email.payload.resetUrl}. Se não foi você, ignore esta mensagem.`,
+      });
+  }
+}
+
+export function renderPasswordResetEmail(url: string): RenderedEmail {
+  return render({
+    subject: "Redefinição de senha do TPACK",
+    paragraphs: ["Recebemos um pedido para redefinir a sua senha. O link vale por 1 hora."],
+    action: { label: "Redefinir senha", url },
+    footnote: "Se não foi você, ignore esta mensagem. A sua senha continua a mesma.",
+  });
+}

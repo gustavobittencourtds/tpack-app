@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 
 export interface UserAccess {
@@ -18,4 +19,18 @@ export async function getUserAccess(userId: string): Promise<UserAccess> {
     isPlatformAdmin: user?.isPlatformAdmin ?? false,
     school: user?.membership?.school ?? null,
   };
+}
+
+/**
+ * Torna a conta administradora da plataforma, criando-a se preciso. A senha de uma conta nova é
+ * definida pelo próprio dono em "Esqueci a senha", então nenhuma senha passa pelo comando.
+ */
+export async function promotePlatformAdmin(email: string, name: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+
+  return db.user.upsert({
+    where: { email: normalizedEmail },
+    update: { isPlatformAdmin: true },
+    create: { id: randomUUID(), email: normalizedEmail, name, isPlatformAdmin: true },
+  });
 }

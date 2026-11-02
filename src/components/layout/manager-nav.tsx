@@ -1,11 +1,14 @@
 "use client";
 
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-const items = [{ href: "/painel", label: "Painel", icon: LayoutDashboard }] as const;
+const items = [
+  { href: "/painel", label: "Painel", icon: LayoutDashboard },
+  { href: "/conta", label: "Minha conta", icon: UserRound },
+] as const;
 
 export function ManagerNav() {
   const pathname = usePathname();

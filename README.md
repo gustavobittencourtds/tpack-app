@@ -32,6 +32,18 @@ npm run db:deploy
 npm run dev
 ```
 
+Com `EMAIL_TRANSPORT="console"`, os e-mails aparecem no terminal em vez de serem enviados.
+
+## Administrador da plataforma
+
+O administrador aprova as escolas. Promova a sua conta com o comando abaixo, usando o banco configurado em `.env.local`:
+
+```bash
+npm run admin:promote -- pessoa@example.com "Nome da pessoa"
+```
+
+Se a conta ainda não existir, ela é criada sem senha. Defina a senha em "Esqueci a senha", na tela de login. Os administradores recebem um e-mail a cada nova solicitação.
+
 ## Comandos
 
 | Comando              | O que faz                                          |

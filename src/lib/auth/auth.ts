@@ -1,10 +1,14 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { runInBackground } from "@/lib/background";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/modules/auth/password-policy";
+import { sendPasswordResetEmail } from "@/modules/email/service";
 
 export const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7;
+const FIFTEEN_MINUTES = 60 * 15;
 
 export const auth = betterAuth({
   appName: "TPACK",
@@ -13,9 +17,13 @@ export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
-    // O cadastro com aprovação manual entra na fase 2. Até lá, a rota pública fica fechada.
+    // O cadastro cria escola e gestor juntos, em registerSchool. A rota pública fica fechada.
     disableSignUp: true,
-    minPasswordLength: 10,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
+    maxPasswordLength: MAX_PASSWORD_LENGTH,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: ({ user, url }) => sendPasswordResetEmail(user.email, url),
   },
   session: {
     expiresIn: SESSION_DURATION_SECONDS,
@@ -29,7 +37,13 @@ export const auth = betterAuth({
     max: 100,
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
+      "/request-password-reset": { window: FIFTEEN_MINUTES, max: 3 },
+      "/reset-password": { window: FIFTEEN_MINUTES, max: 10 },
+      "/change-password": { window: 60, max: 5 },
     },
+  },
+  advanced: {
+    backgroundTasks: { handler: runInBackground },
   },
   plugins: [nextCookies()],
 });

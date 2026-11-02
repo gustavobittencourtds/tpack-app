@@ -17,17 +17,71 @@ enum MemberRole {
   MANAGER
 }
 
-model School {
-  id         String       @id @default(cuid(2))
-  name       String
-  status     SchoolStatus @default(PENDING)
-  reviewedAt DateTime?
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+enum EmailType {
+  NEW_SCHOOL_REQUEST
+  SCHOOL_APPROVED
+  SCHOOL_REJECTED
+  ACCOUNT_ALREADY_EXISTS
+}
 
-  members SchoolMember[]
+enum EmailStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+model School {
+  id           String       @id @default(cuid(2))
+  name         String
+  status       SchoolStatus @default(PENDING)
+  reviewedAt   DateTime?
+  reviewedById String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  reviewedBy User?          @relation("SchoolReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  members    SchoolMember[]
+  emails     EmailOutbox[]
+  auditLogs  AuditLog[]
 
   @@index([status])
+}
+
+// Guarda o tipo e os dados do e-mail, nunca o conteúdo pronto: links com credenciais são
+// gerados só na hora do envio.
+model EmailOutbox {
+  id        String      @id @default(cuid(2))
+  type      EmailType
+  recipient String
+  payload   Json
+  status    EmailStatus @default(PENDING)
+  attempts  Int         @default(0)
+  lastError String?
+  schoolId  String?
+  sentAt    DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([schoolId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid(2))
+  action      String
+  actorUserId String?
+  schoolId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId])
+  @@index([actorUserId])
 }
 
 model SchoolMember {
@@ -55,9 +109,11 @@ model User {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  sessions   Session[]
-  accounts   Account[]
-  membership SchoolMember?
+  sessions        Session[]
+  accounts        Account[]
+  membership      SchoolMember?
+  reviewedSchools School[]      @relation("SchoolReviewer")
+  auditLogs       AuditLog[]
 }
 
 model Session {

@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { startEmbeddedDatabase } from "./embedded-database";
 import { applyMigrations } from "./migrate";
 
@@ -12,10 +13,13 @@ export default async function setup() {
         dataDirectory: ".local/postgres-test",
       });
 
+  mkdirSync(".local", { recursive: true });
   applyMigrations(database.url);
   process.env.DATABASE_URL = database.url;
   process.env.BETTER_AUTH_SECRET = "segredo-usado-somente-nos-testes-de-integracao";
   process.env.APP_URL = "http://localhost:3000";
+  process.env.EMAIL_TRANSPORT = "file";
+  process.env.EMAIL_OUTPUT_FILE = ".local/emails-integration.jsonl";
 
   return () => database.stop();
 }

@@ -65,8 +65,11 @@ export default function HomePage() {
                 interpretações e sugestões geradas automaticamente.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
-                <Link href="/entrar" className={buttonVariants({ variant: "onBrand", size: "lg" })}>
-                  Acessar o sistema
+                <Link
+                  href="/cadastro"
+                  className={buttonVariants({ variant: "onBrand", size: "lg" })}
+                >
+                  Solicitar acesso
                 </Link>
                 <a
                   href="#como-funciona"

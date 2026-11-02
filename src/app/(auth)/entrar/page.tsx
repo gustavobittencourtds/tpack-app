@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/guards";
 import { LoginForm } from "@/modules/auth/login-form";
@@ -15,6 +16,12 @@ export default async function LoginPage() {
         <p className="text-muted">Acesse o painel da sua escola.</p>
       </div>
       <LoginForm />
+      <p className="text-muted">
+        Sua escola ainda não tem acesso?{" "}
+        <Link href="/cadastro" className="text-primary font-semibold underline">
+          Solicitar cadastro
+        </Link>
+      </p>
     </div>
   );
 }

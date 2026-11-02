@@ -1,13 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { testDb } from "../support/factories";
-import {
-  ADMIN_EMAIL,
-  MANAGER_EMAIL,
-  PENDING_MANAGER_EMAIL,
-  SCHOOL_NAME,
-  TEST_PASSWORD,
-} from "./accounts";
+import { ADMIN_EMAIL, MANAGER_EMAIL, PENDING_MANAGER_EMAIL, SCHOOL_NAME } from "./accounts";
+import { expectNoAccessibilityViolations, signIn, signOut } from "./helpers";
 
 // O limite de tentativas de login é real nestes testes, e não pode vazar de um teste para outro.
 test.beforeEach(async () => {
@@ -18,24 +12,15 @@ test.afterAll(async () => {
   await testDb.$disconnect();
 });
 
-async function signIn(page: Page, email: string, password = TEST_PASSWORD) {
-  await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(password);
-  await page.getByRole("button", { name: "Entrar" }).click();
-}
-
-async function expectNoAccessibilityViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations).toEqual([]);
-}
-
 test("a página pública apresenta o sistema e é acessível", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Da aplicação à análise");
   await expect(page.getByText("Questionário TPACK.xs para escolas")).toBeVisible();
   await expectNoAccessibilityViolations(page);
+
+  await page.getByRole("link", { name: "Solicitar acesso" }).click();
+  await expect(page).toHaveURL(/\/cadastro$/);
 });
 
 test("a página de login é acessível", async ({ page }) => {
@@ -82,8 +67,7 @@ test("o gestor entra, vê a própria escola e sai", async ({ page }) => {
   await expect(page.getByText(SCHOOL_NAME)).toBeVisible();
   await expectNoAccessibilityViolations(page);
 
-  await page.getByRole("button", { name: "Sair" }).locator("visible=true").click();
-  await expect(page).toHaveURL(/\/entrar$/);
+  await signOut(page);
 
   await page.goto("/painel");
   await expect(page).toHaveURL(/\/entrar$/);
@@ -94,6 +78,9 @@ test("gestor de escola pendente aguarda aprovação", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/aguardando-aprovacao$/);
   await expect(page.getByRole("heading", { name: "Cadastro em análise" })).toBeVisible();
+
+  await page.goto("/painel");
+  await expect(page).toHaveURL(/\/aguardando-aprovacao$/);
 });
 
 test("a área de administração só existe para o administrador", async ({ page }) => {
@@ -102,10 +89,8 @@ test("a área de administração só existe para o administrador", async ({ page
 
   const response = await page.goto("/admin");
   expect(response?.status()).toBe(404);
-  await page.getByRole("link", { name: "Voltar ao início" }).click();
   await page.goto("/painel");
-  await page.getByRole("button", { name: "Sair" }).locator("visible=true").click();
-  await expect(page).toHaveURL(/\/entrar$/);
+  await signOut(page);
 
   await signIn(page, ADMIN_EMAIL);
   await expect(page).toHaveURL(/\/admin$/);

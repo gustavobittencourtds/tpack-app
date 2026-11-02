@@ -1,10 +1,34 @@
 import { z } from "zod";
 
-const envSchema = z.object({
-  DATABASE_URL: z.url(),
-  BETTER_AUTH_SECRET: z.string().min(32),
-  APP_URL: z.url(),
-});
+const envSchema = z
+  .object({
+    DATABASE_URL: z.url(),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    APP_URL: z.url(),
+    // Sem valor padrão, para um ambiente mal configurado falhar em vez de não enviar e-mails.
+    EMAIL_TRANSPORT: z.enum(["smtp", "console", "file"]),
+    EMAIL_USER: z.string().optional(),
+    EMAIL_PASS: z.string().optional(),
+    EMAIL_OUTPUT_FILE: z.string().optional(),
+    VERCEL_ENV: z.string().optional(),
+  })
+  .superRefine((value, context) => {
+    const require = (field: "EMAIL_USER" | "EMAIL_PASS" | "EMAIL_OUTPUT_FILE") => {
+      if (!value[field]) {
+        context.addIssue({ code: "custom", path: [field], message: "Obrigatória" });
+      }
+    };
+
+    if (value.EMAIL_TRANSPORT === "smtp") {
+      require("EMAIL_USER");
+      require("EMAIL_PASS");
+    }
+    if (value.EMAIL_TRANSPORT === "file") require("EMAIL_OUTPUT_FILE");
+    // Os outros transportes gravam links de redefinição de senha em logs ou arquivos.
+    if (value.VERCEL_ENV === "production" && value.EMAIL_TRANSPORT !== "smtp") {
+      context.addIssue({ code: "custom", path: ["EMAIL_TRANSPORT"], message: "Use smtp" });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

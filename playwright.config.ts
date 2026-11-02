@@ -5,8 +5,9 @@ const baseURL = `http://localhost:${PORT}`;
 const databaseUrl =
   process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54331/tpack_e2e";
 
-// Lido pelo cliente Prisma dos testes, na preparação e nos workers.
+// Lidos pelos utilitários de teste, na preparação e nos workers.
 process.env.DATABASE_URL = databaseUrl;
+process.env.EMAIL_OUTPUT_FILE = ".local/emails-e2e.jsonl";
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -44,6 +45,9 @@ export default defineConfig({
         DATABASE_URL: databaseUrl,
         BETTER_AUTH_SECRET: "segredo-usado-somente-nos-testes-de-navegador",
         APP_URL: baseURL,
+        // Nunca envia e-mails de verdade, mesmo com credenciais no .env local.
+        EMAIL_TRANSPORT: "file",
+        EMAIL_OUTPUT_FILE: process.env.EMAIL_OUTPUT_FILE,
       },
     },
   ],
