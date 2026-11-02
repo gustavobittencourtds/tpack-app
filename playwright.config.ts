@@ -45,6 +45,7 @@ export default defineConfig({
         DATABASE_URL: databaseUrl,
         BETTER_AUTH_SECRET: "segredo-usado-somente-nos-testes-de-navegador",
         APP_URL: baseURL,
+        INVITATION_LINK_SECRET: "segredo-dos-links-usado-somente-em-testes",
         // Nunca envia e-mails de verdade, mesmo com credenciais no .env local.
         EMAIL_TRANSPORT: "file",
         EMAIL_OUTPUT_FILE: process.env.EMAIL_OUTPUT_FILE,

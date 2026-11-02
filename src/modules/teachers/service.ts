@@ -119,14 +119,47 @@ export async function restoreTeacher(schoolId: string, actorUserId: string, teac
 
 /**
  * Remove os dados pessoais de vez. Só vale para quem já foi arquivado, para não haver exclusão
- * acidental. O registro de auditoria guarda só o identificador, nunca nome ou e-mail.
+ * acidental. Respostas enviadas continuam nos agregados, sem nada que identifique a pessoa. Área
+ * e etapa também saem, porque em grupos pequenos poderiam identificá-la. O registro de auditoria
+ * guarda só o identificador, nunca nome ou e-mail.
  */
 export async function deleteTeacher(schoolId: string, actorUserId: string, teacherId: string) {
   await db.$transaction(async (tx) => {
-    const { count } = await tx.teacher.deleteMany({
+    const teacher = await tx.teacher.findFirst({
       where: { id: teacherId, schoolId, archivedAt: { not: null } },
+      select: { id: true },
     });
-    if (count === 0) throw notFound();
+    if (!teacher) throw notFound();
+
+    const invitations = await tx.invitation.findMany({
+      where: { teacherId, schoolId },
+      select: {
+        id: true,
+        submissions: {
+          where: { status: { in: ["SUBMITTED", "SUPERSEDED"] } },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    const answered = invitations.filter((invitation) => invitation.submissions.length > 0);
+    const answeredIds = answered.map((invitation) => invitation.id);
+    const unansweredIds = invitations
+      .filter((invitation) => invitation.submissions.length === 0)
+      .map((invitation) => invitation.id);
+
+    await tx.invitation.deleteMany({ where: { id: { in: unansweredIds } } });
+    // O e-mail do professor também fica registrado na fila, e os rascunhos não entram no relatório.
+    await tx.emailOutbox.deleteMany({ where: { invitationId: { in: answeredIds } } });
+    await tx.submission.deleteMany({
+      where: { invitationId: { in: answeredIds }, status: "DRAFT" },
+    });
+    await tx.invitation.updateMany({
+      where: { id: { in: answeredIds } },
+      data: { teacherId: null, area: null, stage: null, reopenedAt: null },
+    });
+
+    await tx.teacher.delete({ where: { id: teacherId } });
     await tx.auditLog.create({
       data: { action: "TEACHER_DELETED", actorUserId, schoolId, metadata: { teacherId } },
     });

@@ -59,7 +59,8 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - Uma escola pode ter várias rodadas abertas ao mesmo tempo.
 - Com a rodada aberta, o gestor pode adicionar professores e cancelar convites de quem ainda não respondeu. Respostas enviadas não são removidas.
 - O convite usa um modelo fixo de e-mail, com uma mensagem opcional do gestor.
-- O botão de lembrete envia e-mail só para os pendentes e mostra quando foi o último envio. O link continua o mesmo.
+- O botão de lembrete envia e-mail só para os pendentes e mostra quando foi o último envio. O link continua o mesmo. Há intervalo mínimo de uma hora entre lembretes, e professores arquivados não os recebem.
+- O rascunho é salvo por um botão explícito, sem salvamento automático ao sair da tela.
 - Para quem não concluiu, o reenvio gera um novo link, invalida o anterior e preserva o progresso.
 - Para quem já respondeu, o reenvio pede confirmação e abre um novo preenchimento. Quando o novo for enviado, a resposta anterior sai das estatísticas e continua no histórico, marcada como substituída. Até lá, a anterior continua valendo.
 - Cada convite mostra o status de envio e permite tentar de novo em caso de falha.

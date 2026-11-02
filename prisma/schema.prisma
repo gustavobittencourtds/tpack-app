@@ -22,6 +22,167 @@ enum EmailType {
   SCHOOL_APPROVED
   SCHOOL_REJECTED
   ACCOUNT_ALREADY_EXISTS
+  ROUND_INVITATION
+  ROUND_REMINDER
+}
+
+enum SectionKind {
+  CONSTRUCT
+  COMPLEMENTARY
+  CLOSING
+}
+
+enum QuestionType {
+  SCALE
+  TEXT
+}
+
+enum RoundStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum DeliveryStatus {
+  NOT_SENT
+  PENDING
+  SENT
+  FAILED
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  SUPERSEDED
+}
+
+// Dados globais e imutáveis, criados pelo seed. Uma mudança no questionário é uma nova versão,
+// para rodadas antigas continuarem ligadas às questões que foram respondidas.
+model Instrument {
+  id        String   @id @default(cuid(2))
+  key       String   @unique
+  name      String
+  intro     Json
+  createdAt DateTime @default(now())
+
+  sections InstrumentSection[]
+  rounds   Round[]
+}
+
+model InstrumentSection {
+  id           String      @id @default(cuid(2))
+  instrumentId String
+  key          String
+  title        String
+  kind         SectionKind
+  position     Int
+
+  instrument Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  questions  Question[]
+
+  @@unique([instrumentId, key])
+  @@unique([instrumentId, position])
+}
+
+model Question {
+  id        String       @id @default(cuid(2))
+  sectionId String
+  type      QuestionType
+  text      String
+  note      String?
+  position  Int
+
+  section InstrumentSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  answers Answer[]
+
+  @@unique([sectionId, position])
+}
+
+model Round {
+  id             String      @id @default(cuid(2))
+  schoolId       String
+  instrumentId   String
+  // Só é definido ao enviar, para rascunhos descartados não deixarem buracos na numeração.
+  number         Int?
+  title          String?
+  status         RoundStatus @default(DRAFT)
+  closesAt       DateTime
+  inviteMessage  String?
+  createdById    String?
+  openedAt       DateTime?
+  closedAt       DateTime?
+  lastReminderAt DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  instrument  Instrument   @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+  createdBy   User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  invitations Invitation[]
+
+  @@unique([schoolId, number])
+  // Permite que convites referenciem o par (id, schoolId) e o banco impeça misturar escolas.
+  @@unique([id, schoolId])
+  @@index([schoolId, status])
+}
+
+model Invitation {
+  id             String         @id @default(cuid(2))
+  roundId        String
+  schoolId       String
+  // Vazio depois da exclusão definitiva do professor: as respostas ficam anônimas.
+  teacherId      String?
+  // Cópias do momento do envio, para o relatório não mudar se o cadastro mudar.
+  area           TeacherArea?
+  stage          TeachingStage?
+  tokenVersion   Int            @default(1)
+  deliveryStatus DeliveryStatus @default(NOT_SENT)
+  lastSentAt     DateTime?
+  lastReminderAt DateTime?
+  cancelledAt    DateTime?
+  // Preenchido quando o gestor pede uma nova resposta a quem já respondeu.
+  reopenedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  round       Round         @relation(fields: [roundId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  teacher     Teacher?      @relation(fields: [teacherId, schoolId], references: [id, schoolId], onDelete: NoAction)
+  submissions Submission[]
+  emails      EmailOutbox[]
+
+  @@unique([roundId, teacherId])
+  @@index([teacherId])
+}
+
+model Submission {
+  id             String           @id @default(cuid(2))
+  invitationId   String
+  status         SubmissionStatus @default(DRAFT)
+  consentAt      DateTime?
+  consentVersion String?
+  startedAt      DateTime         @default(now())
+  submittedAt    DateTime?
+  updatedAt      DateTime         @updatedAt
+
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  answers    Answer[]
+
+  @@index([invitationId, status])
+}
+
+model Answer {
+  id           String   @id @default(cuid(2))
+  submissionId String
+  questionId   String
+  scaleValue   Decimal? @db.Decimal(2, 1)
+  textValue    String?
+  updatedAt    DateTime @updatedAt
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([submissionId, questionId])
+  @@index([questionId])
 }
 
 enum EmailStatus {
@@ -63,7 +224,8 @@ model Teacher {
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 
-  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  invitations Invitation[]
 
   @@unique([schoolId, email])
   // Permite que convites referenciem o par (id, schoolId) e o banco impeça misturar escolas.
@@ -72,17 +234,20 @@ model Teacher {
 }
 
 model School {
-  id           String       @id @default(cuid(2))
-  name         String
-  status       SchoolStatus @default(PENDING)
-  reviewedAt   DateTime?
-  reviewedById String?
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id              String       @id @default(cuid(2))
+  name            String
+  status          SchoolStatus @default(PENDING)
+  reviewedAt      DateTime?
+  reviewedById    String?
+  // Contador atômico para a numeração das rodadas de cada escola.
+  lastRoundNumber Int          @default(0)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   reviewedBy User?          @relation("SchoolReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   members    SchoolMember[]
   teachers   Teacher[]
+  rounds     Round[]
   emails     EmailOutbox[]
   auditLogs  AuditLog[]
 
@@ -92,22 +257,25 @@ model School {
 // Guarda o tipo e os dados do e-mail, nunca o conteúdo pronto: links com credenciais são
 // gerados só na hora do envio.
 model EmailOutbox {
-  id        String      @id @default(cuid(2))
-  type      EmailType
-  recipient String
-  payload   Json
-  status    EmailStatus @default(PENDING)
-  attempts  Int         @default(0)
-  lastError String?
-  schoolId  String?
-  sentAt    DateTime?
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id           String      @id @default(cuid(2))
+  type         EmailType
+  recipient    String
+  payload      Json
+  status       EmailStatus @default(PENDING)
+  attempts     Int         @default(0)
+  lastError    String?
+  schoolId     String?
+  invitationId String?
+  sentAt       DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
-  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  school     School?     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  invitation Invitation? @relation(fields: [invitationId], references: [id], onDelete: Cascade)
 
   @@index([status])
   @@index([schoolId])
+  @@index([invitationId])
 }
 
 model AuditLog {
@@ -155,6 +323,7 @@ model User {
   membership      SchoolMember?
   reviewedSchools School[]      @relation("SchoolReviewer")
   auditLogs       AuditLog[]
+  createdRounds   Round[]
 }
 
 model Session {

@@ -4,6 +4,7 @@ const valid = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
   BETTER_AUTH_SECRET: "a".repeat(32),
   APP_URL: "http://localhost:3000",
+  INVITATION_LINK_SECRET: "b".repeat(32),
   EMAIL_TRANSPORT: "console",
 };
 

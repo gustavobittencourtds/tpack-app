@@ -70,6 +70,10 @@ function ImportFlow({ onReset }: { onReset: () => void }) {
 
   function handlePreview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Lê do formulário, porque um arquivo escolhido antes de a página ficar interativa não dispara
+    // onChange.
+    const file = new FormData(event.currentTarget).get("file");
+    if (file instanceof File) fileRef.current = file;
     const formData = fileFormData();
     startTransition(() => preview(formData));
   }

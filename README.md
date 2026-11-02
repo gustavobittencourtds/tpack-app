@@ -16,13 +16,13 @@ npm install
 cp .env.example .env.local
 ```
 
-Preencha `BETTER_AUTH_SECRET` em `.env.local`. Depois, deixe o banco local rodando em um terminal:
+Preencha `BETTER_AUTH_SECRET` e `INVITATION_LINK_SECRET` em `.env.local`, com valores diferentes. Depois, deixe o banco local rodando em um terminal:
 
 ```bash
 npm run db:local
 ```
 
-Em outro terminal, aplique as migrations e suba a aplicação:
+Em outro terminal, aplique as migrations e o instrumento TPACK.xs e suba a aplicação:
 
 ```bash
 npm run db:deploy

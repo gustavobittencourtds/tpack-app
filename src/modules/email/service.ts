@@ -1,13 +1,29 @@
+import type { EmailType, Prisma } from "@/generated/prisma/client";
 import { runInBackground } from "@/lib/background";
 import { db } from "@/lib/db";
-import type { Prisma } from "@/generated/prisma/client";
+import { invitationLink } from "@/modules/invitations/token";
 import { getEmailProvider } from "./provider";
-import { renderOutboxEmail, renderPasswordResetEmail, type OutboxEmail } from "./templates";
+import {
+  renderOutboxEmail,
+  renderPasswordResetEmail,
+  renderRoundEmail,
+  type OutboxEmail,
+  type RoundEmailPayload,
+} from "./templates";
 
 const MAX_ATTEMPTS = 5;
 /** Um envio interrompido no meio fica como SENDING. Depois deste prazo, pode ser retomado. */
 const STALE_SENDING_MS = 10 * 60 * 1000;
 const MAX_ERROR_LENGTH = 300;
+/** A conta comum do Gmail aceita cerca de 500 envios por dia. A margem cobre outros e-mails. */
+const DAILY_EMAIL_LIMIT = 450;
+
+const PLATFORM_EMAIL_TYPES: EmailType[] = [
+  "NEW_SCHOOL_REQUEST",
+  "SCHOOL_APPROVED",
+  "SCHOOL_REJECTED",
+  "ACCOUNT_ALREADY_EXISTS",
+];
 
 export async function enqueueEmail(
   tx: Prisma.TransactionClient,
@@ -25,36 +41,99 @@ export async function enqueueEmail(
   return id;
 }
 
+/** Em uma só inserção, porque uma rodada pode ter centenas de professores. */
+export async function enqueueRoundEmails(
+  tx: Prisma.TransactionClient,
+  type: "ROUND_INVITATION" | "ROUND_REMINDER",
+  schoolId: string,
+  payload: RoundEmailPayload,
+  recipients: { invitationId: string; email: string }[],
+) {
+  const data = recipients.map(({ invitationId, email }) => ({
+    type,
+    schoolId,
+    invitationId,
+    recipient: email,
+    payload: { ...payload },
+  }));
+  await tx.emailOutbox.createMany({ data });
+}
+
+/** Condição dos e-mails prontos para envio, incluindo os interrompidos há tempo demais. */
+export function deliverableWhere(): Prisma.EmailOutboxWhereInput {
+  return {
+    OR: [
+      { status: "PENDING" },
+      { status: "SENDING", updatedAt: { lt: new Date(Date.now() - STALE_SENDING_MS) } },
+    ],
+  };
+}
+
 /** Envia um e-mail da fila. A troca de status garante que só uma execução o envie. */
 export async function deliverEmail(id: string) {
   const { count } = await db.emailOutbox.updateMany({
     where: {
       id,
       attempts: { lt: MAX_ATTEMPTS },
-      OR: [
-        { status: { in: ["PENDING", "FAILED"] } },
-        { status: "SENDING", updatedAt: { lt: new Date(Date.now() - STALE_SENDING_MS) } },
-      ],
+      OR: [{ status: "FAILED" }, ...(deliverableWhere().OR ?? [])],
     },
     data: { status: "SENDING", attempts: { increment: 1 } },
   });
   if (count === 0) return;
 
-  const row = await db.emailOutbox.findUniqueOrThrow({ where: { id } });
+  const row = await db.emailOutbox.findUniqueOrThrow({
+    where: { id },
+    include: { invitation: { select: { tokenVersion: true, cancelledAt: true } } },
+  });
+
+  if (row.invitation?.cancelledAt) {
+    await db.emailOutbox.delete({ where: { id } });
+    return;
+  }
 
   try {
-    const email = renderOutboxEmail({ type: row.type, payload: row.payload } as OutboxEmail);
-    await getEmailProvider().send({ to: row.recipient, ...email });
+    if (row.invitationId && row.invitation) {
+      const type = row.type as "ROUND_INVITATION" | "ROUND_REMINDER";
+      const payload = row.payload as unknown as RoundEmailPayload;
+      const link = invitationLink(row.invitationId, row.invitation.tokenVersion);
+      await getEmailProvider().send({
+        to: row.recipient,
+        ...renderRoundEmail(type, payload, link),
+        senderName: `${payload.schoolName} via TPACK`,
+        replyTo: payload.replyTo ?? undefined,
+      });
+    } else {
+      const email = renderOutboxEmail({ type: row.type, payload: row.payload } as OutboxEmail);
+      await getEmailProvider().send({ to: row.recipient, ...email });
+    }
+
+    const sentAt = new Date();
     await db.emailOutbox.update({
       where: { id },
-      data: { status: "SENT", sentAt: new Date(), lastError: null },
+      data: { status: "SENT", sentAt, lastError: null },
     });
+    if (row.invitationId) {
+      await db.invitation.update({
+        where: { id: row.invitationId },
+        data: {
+          deliveryStatus: "SENT",
+          lastSentAt: sentAt,
+          ...(row.type === "ROUND_REMINDER" && { lastReminderAt: sentAt }),
+        },
+      });
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro desconhecido";
     await db.emailOutbox.update({
       where: { id },
       data: { status: "FAILED", lastError: message.slice(0, MAX_ERROR_LENGTH) },
     });
+    if (row.invitationId) {
+      await db.invitation.update({
+        where: { id: row.invitationId },
+        data: { deliveryStatus: "FAILED" },
+      });
+    }
     console.error(`Falha ao enviar o e-mail ${id} (${row.type})`);
   }
 }
@@ -65,13 +144,27 @@ export function deliverInBackground(ids: string[]) {
   );
 }
 
+/** Quantos envios ainda cabem na cota diária da conta, somando todas as escolas. */
+export async function getRemainingDailyEmails() {
+  const sent = await db.emailOutbox.count({
+    where: { status: "SENT", sentAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+  });
+  return Math.max(0, DAILY_EMAIL_LIMIT - sent);
+}
+
+const failedPlatformEmails: Prisma.EmailOutboxWhereInput = {
+  type: { in: PLATFORM_EMAIL_TYPES },
+  status: "FAILED",
+  attempts: { lt: MAX_ATTEMPTS },
+};
+
 export async function countFailedPlatformEmails() {
-  return db.emailOutbox.count({ where: { status: "FAILED", attempts: { lt: MAX_ATTEMPTS } } });
+  return db.emailOutbox.count({ where: failedPlatformEmails });
 }
 
 export async function retryFailedPlatformEmails() {
   const rows = await db.emailOutbox.findMany({
-    where: { status: "FAILED", attempts: { lt: MAX_ATTEMPTS } },
+    where: failedPlatformEmails,
     select: { id: true },
     take: 20,
   });

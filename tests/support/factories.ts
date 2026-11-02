@@ -49,6 +49,19 @@ export async function createManager(
   return { user, school, password: DEFAULT_TEST_PASSWORD };
 }
 
+export async function createTeachers(schoolId: string, count: number) {
+  const ids = Array.from({ length: count }, () => randomUUID());
+  await testDb.teacher.createMany({
+    data: ids.map((id, index) => ({
+      id,
+      schoolId,
+      name: `Professor ${index + 1}`,
+      email: `${id}@example.com`,
+    })),
+  });
+  return testDb.teacher.findMany({ where: { id: { in: ids } }, orderBy: { name: "asc" } });
+}
+
 export async function createPlatformAdmin(overrides: { email?: string } = {}) {
   const user = await createUser({ ...overrides, isPlatformAdmin: true });
   return { user, password: DEFAULT_TEST_PASSWORD };

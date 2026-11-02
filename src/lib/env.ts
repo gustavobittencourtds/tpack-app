@@ -5,6 +5,8 @@ const envSchema = z
     DATABASE_URL: z.url(),
     BETTER_AUTH_SECRET: z.string().min(32),
     APP_URL: z.url(),
+    // Exclusivo dos links de convite, para trocá-lo sem derrubar as sessões, e vice-versa.
+    INVITATION_LINK_SECRET: z.string().min(32),
     // Sem valor padrão, para um ambiente mal configurado falhar em vez de não enviar e-mails.
     EMAIL_TRANSPORT: z.enum(["smtp", "console", "file"]),
     EMAIL_USER: z.string().optional(),

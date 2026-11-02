@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, UserRound, Users } from "lucide-react";
+import { ClipboardList, LayoutDashboard, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 const items = [
   { href: "/painel", label: "Painel", icon: LayoutDashboard },
   { href: "/professores", label: "Professores", icon: Users },
+  { href: "/rodadas", label: "Rodadas", icon: ClipboardList },
   { href: "/conta", label: "Minha conta", icon: UserRound },
 ] as const;
 

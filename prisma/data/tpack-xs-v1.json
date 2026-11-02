@@ -1,0 +1,234 @@
+{
+  "key": "tpack-xs-v1",
+  "name": "TPACK.xs",
+  "intro": [
+    "Este questionário tem como objetivo avaliar o nível de preparo e a percepção dos professores sobre o uso da tecnologia em sala de aula. Ele busca compreender como as ferramentas digitais são incorporadas ao ensino e o seu impacto nas práticas pedagógicas.",
+    "Suas respostas ajudarão a identificar desafios e oportunidades para aprimorar o uso da tecnologia no processo de ensino-aprendizagem.",
+    "O tempo de preenchimento é de aproximadamente 8 minutos.",
+    "Agradecemos sua participação!"
+  ],
+  "sections": [
+    {
+      "key": "PK",
+      "kind": "CONSTRUCT",
+      "title": "Conhecimento pedagógico",
+      "questions": [
+        {
+          "type": "SCALE",
+          "text": "Posso adaptar minha abordagem de ensino com base no que os estudantes atualmente entendem",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso adaptar meu método de ensino para diferentes estudantes",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso usar uma ampla variedade de abordagens de ensino em sala de aula",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso avaliar a aprendizagem dos estudantes de várias maneiras",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        }
+      ]
+    },
+    {
+      "key": "CK",
+      "kind": "CONSTRUCT",
+      "title": "Conhecimento de conteúdo",
+      "questions": [
+        {
+          "type": "SCALE",
+          "text": "Tenho conhecimento suficiente sobre o meu conteúdo de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso empregar uma maneira específica de pensar no meu conteúdo de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Conheço as teorias e conceitos básicos do meu conteúdo de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Conheço a história e o desenvolvimento de teorias importantes do meu conteúdo de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        }
+      ]
+    },
+    {
+      "key": "TK",
+      "kind": "CONSTRUCT",
+      "title": "Conhecimento em tecnologia",
+      "questions": [
+        {
+          "type": "SCALE",
+          "text": "Acompanho novas tecnologias importantes",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Frequentemente uso tecnologia",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Conheço muitas tecnologias diferentes",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Tenho habilidades técnicas necessárias para usar tecnologia",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        }
+      ]
+    },
+    {
+      "key": "PCK",
+      "kind": "CONSTRUCT",
+      "title": "Conhecimento pedagógico do conteúdo",
+      "questions": [
+        {
+          "type": "SCALE",
+          "text": "Eu sei como selecionar abordagens de ensino eficazes para orientar o pensamento e a aprendizagem do meu conteúdo de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Eu sei como desenvolver tarefas apropriadas para possibilitar aos estudantes um pensamento complexo do meu conteúdo de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Eu sei como desenvolver exercícios com os quais os estudantes podem consolidar seus conhecimentos sobre o meu conteúdo de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Eu sei como avaliar o desempenho dos estudantes no meu conteúdo de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        }
+      ]
+    },
+    {
+      "key": "TPK",
+      "kind": "CONSTRUCT",
+      "title": "Conhecimento pedagógico tecnológico",
+      "questions": [
+        {
+          "type": "SCALE",
+          "text": "Posso escolher tecnologias que aprimorem as abordagens de ensino para uma aula",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso escolher tecnologias que aprimoram o aprendizado dos estudantes para uma aula",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso adaptar o uso das tecnologias que estou aprendendo a diferentes atividades de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Estou pensando criticamente sobre como usar tecnologia na minha sala de aula",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        }
+      ]
+    },
+    {
+      "key": "TCK",
+      "kind": "CONSTRUCT",
+      "title": "Conhecimento do conteúdo tecnológico",
+      "questions": [
+        {
+          "type": "SCALE",
+          "text": "Eu sei como os desenvolvimentos tecnológicos mudaram a área do meu assunto",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso explicar quais tecnologias foram usadas em pesquisas na minha área",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Eu sei quais novas tecnologias estão sendo desenvolvidas atualmente na área do meu assunto",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Eu sei como usar tecnologias para participar de debates científicos na minha área",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        }
+      ]
+    },
+    {
+      "key": "TPACK",
+      "kind": "CONSTRUCT",
+      "title": "Conhecimento pedagógico tecnológico do conteúdo",
+      "questions": [
+        {
+          "type": "SCALE",
+          "text": "Posso usar estratégias que combinam conteúdo, tecnologias e abordagens de ensino que aprendi em meus cursos na sala de aula",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso escolher tecnologias que aprimoram o conteúdo de uma aula",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso selecionar tecnologias para uso em minha sala de aula que aprimoram o que eu ensino, como ensino e o que os estudantes aprendem",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "Posso ensinar lições que combinam adequadamente o meu conteúdo de ensino, tecnologias e abordagens de ensino",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        }
+      ]
+    },
+    {
+      "key": "TDIC",
+      "kind": "COMPLEMENTARY",
+      "title": "Uso de Tecnologia Digital de Informação e Comunicação",
+      "questions": [
+        {
+          "type": "SCALE",
+          "text": "A exposição durante o período pandêmico à Tecnologia Digital de Informação e Comunicação alterou significativamente as suas atividades pedagógicas",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "As Tecnologias Digitais de Informação e Comunicação utilizadas na prática docente, proporcionaram melhorias nos processos pedagógicos",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        },
+        {
+          "type": "SCALE",
+          "text": "As Tecnologias Digitais de Informação e Comunicação utilizadas na prática docente, proporcionaram maior engajamento dos estudantes",
+          "note": "1 para discordo totalmente e 5 para concordo totalmente"
+        }
+      ]
+    },
+    {
+      "key": "CLOSING",
+      "kind": "CLOSING",
+      "title": "Encerramento",
+      "questions": [
+        {
+          "type": "TEXT",
+          "text": "Se desejar fazer algum comentário sobre a pesquisa ou fornecer alguma informação que julgar pertinente, utilize esse espaço."
+        }
+      ]
+    }
+  ]
+}

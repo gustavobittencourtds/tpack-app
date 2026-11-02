@@ -7,6 +7,14 @@ export type OutboxEmail =
   | { type: "SCHOOL_REJECTED"; payload: { schoolName: string } }
   | { type: "ACCOUNT_ALREADY_EXISTS"; payload: { loginUrl: string; resetUrl: string } };
 
+export interface RoundEmailPayload {
+  schoolName: string;
+  /** ISO 8601. */
+  closesAt: string;
+  message: string | null;
+  replyTo: string | null;
+}
+
 export interface RenderedEmail {
   subject: string;
   text: string;
@@ -37,7 +45,10 @@ function render({ subject, paragraphs, action, footnote }: EmailContent): Render
   ].join("\n\n");
 
   const body = paragraphs
-    .map((paragraph) => `<p style="margin:0 0 16px;line-height:1.5">${escapeHtml(paragraph)}</p>`)
+    .map(
+      (paragraph) =>
+        `<p style="margin:0 0 16px;line-height:1.5;white-space:pre-line">${escapeHtml(paragraph)}</p>`,
+    )
     .join("");
   const button = action
     ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#14632f;color:#ffffff;font-weight:600;text-decoration:none">${escapeHtml(action.label)}</a></p>`
@@ -83,6 +94,36 @@ export function renderOutboxEmail(email: OutboxEmail): RenderedEmail {
         footnote: `Esqueceu a senha? Redefina em ${email.payload.resetUrl}. Se não foi você, ignore esta mensagem.`,
       });
   }
+}
+
+const deadlineFormatter = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "long",
+  timeZone: "America/Sao_Paulo",
+});
+
+/** O link é gerado só na hora do envio, para nunca ficar gravado na fila. */
+export function renderRoundEmail(
+  type: "ROUND_INVITATION" | "ROUND_REMINDER",
+  payload: RoundEmailPayload,
+  link: string,
+): RenderedEmail {
+  const deadline = deadlineFormatter.format(new Date(payload.closesAt));
+  const isReminder = type === "ROUND_REMINDER";
+
+  return render({
+    subject: isReminder
+      ? `Lembrete: questionário TPACK de ${payload.schoolName}`
+      : `Questionário TPACK de ${payload.schoolName}`,
+    paragraphs: [
+      isReminder
+        ? `${payload.schoolName} ainda aguarda a sua resposta ao questionário TPACK.xs.`
+        : `${payload.schoolName} convida você a responder ao questionário TPACK.xs, sobre o uso de tecnologia na prática docente.`,
+      ...(payload.message ? [`Mensagem da escola:\n${payload.message}`] : []),
+      `O preenchimento leva cerca de 8 minutos e pode ser retomado depois. Responda até ${deadline}.`,
+    ],
+    action: { label: "Responder ao questionário", url: link },
+    footnote: "Este link é pessoal. Não o encaminhe a outras pessoas.",
+  });
 }
 
 export function renderPasswordResetEmail(url: string): RenderedEmail {
