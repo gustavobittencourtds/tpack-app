@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { formatDate } from "@/lib/format";
-import { resolveInvitationLink } from "@/modules/invitations/service";
+import { loadSurvey } from "@/modules/survey/service";
+import { SurveyFlow } from "@/modules/survey/survey-flow";
 
 export const metadata: Metadata = {
   title: "Questionário",
@@ -11,7 +13,7 @@ interface SurveyPageProps {
   params: Promise<{ token: string }>;
 }
 
-function Message({ title, children }: { title: string; children: React.ReactNode }) {
+function Message({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4 py-10">
       <h1 className="text-4xl">{title}</h1>
@@ -22,7 +24,7 @@ function Message({ title, children }: { title: string; children: React.ReactNode
 
 export default async function SurveyPage({ params }: SurveyPageProps) {
   const { token } = await params;
-  const link = await resolveInvitationLink(token);
+  const { link, view } = await loadSurvey(token);
 
   switch (link.state) {
     case "invalid":
@@ -56,10 +58,18 @@ export default async function SurveyPage({ params }: SurveyPageProps) {
         </Message>
       );
     case "available":
+      if (view.state !== "available") return null;
       return (
-        <Message title="Questionário TPACK.xs">
-          Convite de {link.schoolName}. Responda até {formatDate(link.closesAt)}.
-        </Message>
+        <SurveyFlow
+          token={token}
+          schoolName={view.schoolName}
+          deadlineLabel={formatDate(view.closesAt)}
+          contactEmail={view.contactEmail}
+          intro={view.intro}
+          hasConsented={view.hasConsented}
+          sections={view.sections}
+          initialAnswers={view.answers}
+        />
       );
   }
 }

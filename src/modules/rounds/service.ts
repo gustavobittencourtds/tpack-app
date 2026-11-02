@@ -1,7 +1,12 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { deliverableWhere, deliverEmail, enqueueRoundEmails } from "@/modules/email/service";
+import {
+  deliverableWhere,
+  deliverEmail,
+  enqueueRoundEmails,
+  ROUND_EMAIL_TYPES,
+} from "@/modules/email/service";
 import type { RoundEmailPayload } from "@/modules/email/templates";
 import type { RoundInput } from "./schemas";
 import { effectiveRoundStatus, responseStatus, type ResponseStatus } from "./status";
@@ -184,6 +189,7 @@ async function snapshotAndQueueInvitations(
 export async function processRoundEmails(schoolId: string, roundId: string) {
   const where: Prisma.EmailOutboxWhereInput = {
     ...deliverableWhere(),
+    type: { in: ROUND_EMAIL_TYPES },
     invitation: { roundId, schoolId },
   };
 
@@ -330,7 +336,11 @@ export async function cancelInvitation(
       data: { cancelledAt: new Date() },
     });
     await tx.emailOutbox.deleteMany({
-      where: { invitationId, status: { in: ["PENDING", "FAILED"] } },
+      where: {
+        invitationId,
+        type: { in: ROUND_EMAIL_TYPES },
+        status: { in: ["PENDING", "FAILED"] },
+      },
     });
     await tx.auditLog.create({
       data: {
@@ -371,7 +381,11 @@ export async function resendInvitation(
     );
 
     await tx.emailOutbox.deleteMany({
-      where: { invitationId, status: { in: ["PENDING", "FAILED"] } },
+      where: {
+        invitationId,
+        type: { in: ROUND_EMAIL_TYPES },
+        status: { in: ["PENDING", "FAILED"] },
+      },
     });
     await tx.invitation.update({
       where: { id: invitationId },
@@ -547,7 +561,11 @@ export async function getRoundDetail(schoolId: string, roundId: string) {
     .sort((a, b) => a.teacherName.localeCompare(b.teacherName, "pt-BR"));
 
   const pendingEmails = await db.emailOutbox.count({
-    where: { ...deliverableWhere(), invitation: { roundId, schoolId } },
+    where: {
+      ...deliverableWhere(),
+      type: { in: ROUND_EMAIL_TYPES },
+      invitation: { roundId, schoolId },
+    },
   });
 
   return {

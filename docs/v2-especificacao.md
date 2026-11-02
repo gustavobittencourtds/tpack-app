@@ -71,7 +71,8 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - O professor acessa por um link único, sem login.
 - A primeira tela explica a finalidade, informa que o gestor vê as respostas individuais, traz o contato da escola e pede um aceite, registrado com data e versão do texto.
 - Há uma seção por tela, com barra de progresso e botões de voltar e avançar.
-- A escala é um slider de 1,0 a 5,0 com passo de 0,1. Não tem valor até o primeiro toque. O valor fica em destaque, com botões − e + para ajuste fino.
+- A escala é um slider de 1,0 a 5,0 com passo de 0,1. Não tem valor até o primeiro toque. O valor fica em destaque, com botões − e + para ajuste fino. Os botões só funcionam depois da primeira resposta, para não induzir um valor a partir do meio da escala.
+- O slider trata os gestos por conta própria, porque no Safari do iPhone o controle nativo não responde ao toque na barra. No toque, só um toque completo ou um arraste na horizontal contam, para rolar a página não gravar respostas. Teclado e leitores de tela usam o controle nativo.
 - As 31 questões de escala são obrigatórias, e o comentário final é opcional.
 - Cada resposta é salva na hora, e o mesmo link retoma de onde parou em qualquer aparelho.
 - Uma tela de revisão aparece antes do envio final. Depois do envio, as respostas ficam travadas.

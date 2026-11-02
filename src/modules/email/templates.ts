@@ -126,6 +126,33 @@ export function renderRoundEmail(
   });
 }
 
+export interface ConfirmationSection {
+  title: string;
+  answers: { question: string; answer: string }[];
+}
+
+export function formatScaleValue(value: number | string) {
+  return Number(value).toFixed(1).replace(".", ",");
+}
+
+/** As respostas são lidas do banco só na hora do envio, e nunca ficam copiadas na fila. */
+export function renderSurveyConfirmationEmail(
+  schoolName: string,
+  sections: ConfirmationSection[],
+): RenderedEmail {
+  return render({
+    subject: `Recebemos sua resposta: questionário TPACK de ${schoolName}`,
+    paragraphs: [
+      `Sua resposta ao questionário TPACK.xs de ${schoolName} foi registrada. Obrigado por participar!`,
+      "Esta é a cópia do que você respondeu:",
+      ...sections.map(
+        ({ title, answers }) =>
+          `${title}\n${answers.map(({ question, answer }) => `• ${question}: ${answer}`).join("\n")}`,
+      ),
+    ],
+  });
+}
+
 export function renderPasswordResetEmail(url: string): RenderedEmail {
   return render({
     subject: "Redefinição de senha do TPACK",

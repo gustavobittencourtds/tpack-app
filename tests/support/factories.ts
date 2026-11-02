@@ -62,6 +62,56 @@ export async function createTeachers(schoolId: string, count: number) {
   return testDb.teacher.findMany({ where: { id: { in: ids } }, orderBy: { name: "asc" } });
 }
 
+/** Rodada aberta com um professor convidado, sem passar pelo envio de e-mails. */
+export async function createOpenInvitation(
+  overrides: { schoolName?: string; teacherArea?: "MATHEMATICS" } = {},
+) {
+  const { user, school, password } = await createManager({ schoolName: overrides.schoolName });
+  const [teacher] = await createTeachers(school.id, 1);
+  const instrument = await testDb.instrument.findUniqueOrThrow({
+    where: { key: "tpack-xs-v1" },
+    include: {
+      sections: {
+        orderBy: { position: "asc" },
+        include: { questions: { orderBy: { position: "asc" } } },
+      },
+    },
+  });
+  const round = await testDb.round.create({
+    data: {
+      schoolId: school.id,
+      instrumentId: instrument.id,
+      createdById: user.id,
+      number: 1,
+      status: "OPEN",
+      openedAt: new Date(),
+      closesAt: new Date(Date.now() + 7 * 86_400_000),
+    },
+  });
+  const invitation = await testDb.invitation.create({
+    data: {
+      roundId: round.id,
+      schoolId: school.id,
+      teacherId: String(teacher?.id),
+      deliveryStatus: "SENT",
+    },
+  });
+  const questions = instrument.sections.flatMap((section) => section.questions);
+  return {
+    user,
+    password,
+    school,
+    round,
+    invitation,
+    teacher: teacher as NonNullable<typeof teacher>,
+    sections: instrument.sections,
+    scaleQuestions: questions.filter((question) => question.type === "SCALE"),
+    commentQuestion: questions.find(
+      (question) => question.type === "TEXT",
+    ) as (typeof questions)[0],
+  };
+}
+
 export async function createPlatformAdmin(overrides: { email?: string } = {}) {
   const user = await createUser({ ...overrides, isPlatformAdmin: true });
   return { user, password: DEFAULT_TEST_PASSWORD };

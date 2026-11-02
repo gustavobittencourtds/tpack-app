@@ -5,8 +5,11 @@ import { invitationLink } from "@/modules/invitations/token";
 import { getEmailProvider } from "./provider";
 import {
   renderOutboxEmail,
+  formatScaleValue,
   renderPasswordResetEmail,
   renderRoundEmail,
+  renderSurveyConfirmationEmail,
+  type ConfirmationSection,
   type OutboxEmail,
   type RoundEmailPayload,
 } from "./templates";
@@ -23,7 +26,55 @@ const PLATFORM_EMAIL_TYPES: EmailType[] = [
   "SCHOOL_APPROVED",
   "SCHOOL_REJECTED",
   "ACCOUNT_ALREADY_EXISTS",
+  "SURVEY_CONFIRMATION",
 ];
+
+export const ROUND_EMAIL_TYPES: EmailType[] = ["ROUND_INVITATION", "ROUND_REMINDER"];
+
+export interface SurveyConfirmationPayload {
+  submissionId: string;
+  schoolName: string;
+  replyTo: string | null;
+}
+
+async function renderConfirmation({ submissionId, schoolName }: SurveyConfirmationPayload) {
+  const answers = await db.answer.findMany({
+    where: { submissionId },
+    select: {
+      scaleValue: true,
+      textValue: true,
+      question: {
+        select: {
+          text: true,
+          position: true,
+          section: { select: { title: true, position: true } },
+        },
+      },
+    },
+  });
+
+  const ordered = answers.sort(
+    (a, b) =>
+      a.question.section.position - b.question.section.position ||
+      a.question.position - b.question.position,
+  );
+
+  const sections: ConfirmationSection[] = [];
+  for (const { question, scaleValue, textValue } of ordered) {
+    const answer = scaleValue === null ? String(textValue) : formatScaleValue(String(scaleValue));
+    const last = sections.at(-1);
+    if (last?.title === question.section.title) {
+      last.answers.push({ question: question.text, answer });
+    } else {
+      sections.push({
+        title: question.section.title,
+        answers: [{ question: question.text, answer }],
+      });
+    }
+  }
+
+  return renderSurveyConfirmationEmail(schoolName, sections);
+}
 
 export async function enqueueEmail(
   tx: Prisma.TransactionClient,
@@ -91,8 +142,18 @@ export async function deliverEmail(id: string) {
     return;
   }
 
+  const isRoundEmail = ROUND_EMAIL_TYPES.includes(row.type);
+
   try {
-    if (row.invitationId && row.invitation) {
+    if (row.type === "SURVEY_CONFIRMATION") {
+      const payload = row.payload as unknown as SurveyConfirmationPayload;
+      await getEmailProvider().send({
+        to: row.recipient,
+        ...(await renderConfirmation(payload)),
+        senderName: `${payload.schoolName} via TPACK`,
+        replyTo: payload.replyTo ?? undefined,
+      });
+    } else if (row.invitationId && row.invitation) {
       const type = row.type as "ROUND_INVITATION" | "ROUND_REMINDER";
       const payload = row.payload as unknown as RoundEmailPayload;
       const link = invitationLink(row.invitationId, row.invitation.tokenVersion);
@@ -112,7 +173,7 @@ export async function deliverEmail(id: string) {
       where: { id },
       data: { status: "SENT", sentAt, lastError: null },
     });
-    if (row.invitationId) {
+    if (row.invitationId && isRoundEmail) {
       await db.invitation.update({
         where: { id: row.invitationId },
         data: {
@@ -128,7 +189,7 @@ export async function deliverEmail(id: string) {
       where: { id },
       data: { status: "FAILED", lastError: message.slice(0, MAX_ERROR_LENGTH) },
     });
-    if (row.invitationId) {
+    if (row.invitationId && isRoundEmail) {
       await db.invitation.update({
         where: { id: row.invitationId },
         data: { deliveryStatus: "FAILED" },
