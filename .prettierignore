@@ -1,0 +1,15 @@
+.next/
+.local/
+.cursor/
+assets_email/
+coverage/
+data/
+docs/v1-readme.md
+node_modules/
+package-lock.json
+playwright-report/
+prisma/migrations/
+send-test-email.js
+src/generated/
+test-results/
+VALIDACAO_PROJETO.md

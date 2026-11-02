@@ -1,0 +1,77 @@
+# TPACK
+
+Sistema para aplicar o questionário TPACK.xs e analisar os resultados em um único ambiente. Vem do TCC "Um Sistema de Avaliação e Gestão das Competências Docentes com Base no Modelo TPACK" (IFRS Campus Porto Alegre).
+
+O que o sistema precisa fazer está em [docs/v2-especificacao.md](docs/v2-especificacao.md). As fórmulas e os limites estatísticos dessa especificação vêm do trabalho aprovado e não devem mudar sem uma decisão explícita.
+
+## Como rodar
+
+Requer Node.js 22.12 ou mais recente. Não é preciso instalar Postgres nem Docker.
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env.local
+```
+
+Preencha `BETTER_AUTH_SECRET` em `.env.local`. Depois, deixe o banco local rodando em um terminal:
+
+```bash
+npm run db:local
+```
+
+Em outro terminal, aplique as migrations e suba a aplicação:
+
+```bash
+npm run db:deploy
+```
+
+```bash
+npm run dev
+```
+
+## Comandos
+
+| Comando              | O que faz                                          |
+| -------------------- | -------------------------------------------------- |
+| `npm run lint`       | ESLint, incluindo as regras de arquitetura         |
+| `npm run typecheck`  | Checagem de tipos                                  |
+| `npm test`           | Testes unitários e de integração, em Postgres real |
+| `npm run test:e2e`   | Testes de navegador em Chrome, WebKit e celular    |
+| `npm run db:migrate` | Cria uma migration a partir de mudanças no schema  |
+
+Os testes de navegador precisam dos navegadores do Playwright:
+
+```bash
+npx playwright install chromium webkit
+```
+
+## Arquitetura
+
+É um único app Next.js, dividido por funcionalidade:
+
+```text
+prisma/        schema e migrations
+src/app/       só rotas e telas
+src/modules/   regras de negócio, por funcionalidade
+src/components/ componentes visuais compartilhados
+src/lib/       banco, autenticação e ambiente
+tests/         utilitários de teste e testes de navegador
+```
+
+A dependência tem uma só direção: tela, action, service e banco. O ESLint impede que telas acessem o banco e que módulos dependam de rotas.
+
+Regras que valem para todo o código:
+
+- **Acesso:** toda página e action do gestor chama `requireManager()`. O layout não basta, porque não é executado de novo em navegações internas.
+- **Isolamento:** services de gestor recebem o `schoolId` devolvido por `requireManager()`, nunca um valor vindo do navegador.
+- **Idioma:** o código é em inglês, e a interface e as URLs são em português.
+- **Testes:** cada arquivo de teste fica ao lado do código. Testes que usam banco terminam em `.integration.test.ts`.
+
+## Versões fixadas
+
+- **Prisma 7:** a versão 8 ainda é candidata a lançamento, e o Better Auth aceita até a 7.
+- **TypeScript 6:** o `typescript-eslint` ainda não aceita a versão 7.
+- **ESLint 9:** os plugins do `eslint-config-next` foram testados com ela.

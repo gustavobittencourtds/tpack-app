@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getCurrentSession } from "@/lib/auth/guards";
+import { getUserAccess } from "@/modules/access/service";
+import { SignOutButton } from "@/modules/auth/sign-out-button";
+
+export const metadata: Metadata = { title: "Aguardando aprovação" };
+
+export default async function PendingApprovalPage() {
+  const session = await getCurrentSession();
+  if (!session) redirect("/entrar");
+
+  const { school } = await getUserAccess(session.user.id);
+  if (school?.status === "APPROVED") redirect("/painel");
+
+  const isRejected = school?.status === "REJECTED";
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-3xl">{isRejected ? "Cadastro não aprovado" : "Cadastro em análise"}</h1>
+      <p className="text-muted">
+        {isRejected
+          ? "A solicitação de acesso não foi aprovada."
+          : "Você receberá um e-mail assim que o acesso for liberado."}
+      </p>
+      <SignOutButton className="self-start" />
+    </div>
+  );
+}
