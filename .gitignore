@@ -1,61 +1,32 @@
-# Node.js
+# Dependências
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-package-lock.json
 
-# Build output
+# Build
 .next/
 out/
-dist/
+next-env.d.ts
+*.tsbuildinfo
 
-# Logs
-logs/
-*.log
-*.log.*
+# Prisma Client gerado
+src/generated/
 
-# Environment files
+# Variáveis de ambiente
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
-# OS generated files/macOS
+# Banco local e testes
+.local/
+test-results/
+playwright-report/
+coverage/
+
+# Sistema e editores
 .DS_Store
-.AppleDouble
-.LSOverride
-Icon
-._*
-
-# Windows generated files
 Thumbs.db
 Desktop.ini
-$RECYCLE.BIN/
-
-# VSCode
+.idea/
 .vscode/
 
-# Styled Components
-*.css.map
-
-# MongoDB and related
-*.bak
-*.backup
-dump/
-
-# Miscellaneous
-.idea/
-*.swp
-*.swo
-*.pid
-*.seed
-*.lock
-
-# Temporary files
-*.tmp
-*.temp
-*.log.*
+# Logs
 *.log
-
-# TypeScript
-*.tsbuildinfo
