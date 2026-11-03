@@ -37,9 +37,16 @@ export default async function RoundsPage({ searchParams }: RoundsPageProps) {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-[44px] leading-[1.05]">Rodadas</h1>
-        <Link href="/rodadas/nova" className={buttonVariants()}>
-          Nova rodada
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {rounds.filter((round) => round.answered > 0).length >= 2 && (
+            <Link href="/rodadas/comparar" className={buttonVariants({ variant: "outline" })}>
+              Comparar rodadas
+            </Link>
+          )}
+          <Link href="/rodadas/nova" className={buttonVariants()}>
+            Nova rodada
+          </Link>
+        </div>
       </header>
 
       {notice && (

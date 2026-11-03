@@ -20,8 +20,9 @@
   --color-primary-hover: #0e3b22;
   --color-primary-soft: #e3f2e7;
   --color-on-primary: #ffffff;
-  --color-chart-high: #1e7b37;
-  --color-chart-low: #b4530a;
+  /* Par validado para daltonismo (protanopia, deuteranopia e tritanopia) e contraste. */
+  --color-chart-high: #14632f;
+  --color-chart-low: #c96f1a;
 
   /* Vermelho institucional: só na marca e em alertas, nunca em resultados. */
   --color-signal: #cd191e;

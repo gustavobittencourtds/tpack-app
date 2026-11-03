@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -136,7 +136,12 @@ export default async function TeachersPage({ searchParams }: TeachersPageProps) 
                   className="border-line flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t py-4"
                 >
                   <div className="min-w-0 flex-[1_1_280px]">
-                    <p className="font-semibold wrap-break-word">{teacher.name}</p>
+                    <Link
+                      href={`/professores/${teacher.id}` as Route}
+                      className="font-semibold wrap-break-word underline-offset-2 hover:underline"
+                    >
+                      {teacher.name}
+                    </Link>
                     <p className="text-muted mt-0.5 wrap-break-word">{teacher.email}</p>
                     {(teacher.area || teacher.stage) && (
                       <p className="text-muted mt-0.5 text-sm">

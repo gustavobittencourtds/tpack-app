@@ -2,6 +2,9 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireManager } from "@/lib/auth/guards";
+import { parseReportFilters } from "@/modules/reports/filters";
+import { RoundReportView } from "@/modules/reports/round-report";
+import { getRoundReport } from "@/modules/reports/service";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { InvitationActions } from "@/modules/rounds/invitation-actions";
 import { RESPONSE_LABELS, ROUND_STATUS_LABELS } from "@/modules/rounds/labels";
@@ -15,7 +18,7 @@ export const metadata: Metadata = { title: "Rodada" };
 
 interface RoundPageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ enviar?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 function deliveryNote(row: InvitationRow) {
@@ -34,13 +37,14 @@ function deliveryNote(row: InvitationRow) {
 export default async function RoundPage({ params, searchParams }: RoundPageProps) {
   const manager = await requireManager();
   const { id } = await params;
-  const { enviar } = await searchParams;
+  const query = await searchParams;
 
   const round = await getRoundDetail(manager.schoolId, id);
   if (!round) notFound();
   if (round.status === "DRAFT") redirect(`/rodadas/${id}/editar` as Route);
 
   const isOpen = round.effectiveStatus === "OPEN";
+  const report = await getRoundReport(manager.schoolId, id, parseReportFilters(query));
 
   const activeTeacherIds = new Set(
     round.invitations.flatMap((row) =>
@@ -69,7 +73,11 @@ export default async function RoundPage({ params, searchParams }: RoundPageProps
         </p>
       </header>
 
-      <SendProgress roundId={round.id} pending={round.pendingEmails} autoStart={enviar === "1"} />
+      <SendProgress
+        roundId={round.id}
+        pending={round.pendingEmails}
+        autoStart={query.enviar === "1"}
+      />
 
       <RoundControls
         roundId={round.id}
@@ -79,6 +87,8 @@ export default async function RoundPage({ params, searchParams }: RoundPageProps
         availableTeachers={availableTeachers}
         hasPending={hasPending}
       />
+
+      {report && <RoundReportView report={report} />}
 
       <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">
         <h2 className="text-2xl">Professores</h2>
@@ -94,7 +104,16 @@ export default async function RoundPage({ params, searchParams }: RoundPageProps
                 className="border-line grid gap-x-6 gap-y-3 border-t py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_17rem] lg:items-center"
               >
                 <div className="min-w-0">
-                  <p className="font-semibold wrap-break-word">{row.teacherName}</p>
+                  {row.teacherId ? (
+                    <Link
+                      href={`/professores/${row.teacherId}` as Route}
+                      className="font-semibold wrap-break-word underline-offset-2 hover:underline"
+                    >
+                      {row.teacherName}
+                    </Link>
+                  ) : (
+                    <p className="font-semibold wrap-break-word">{row.teacherName}</p>
+                  )}
                   {row.teacherEmail && (
                     <p className="text-muted mt-0.5 wrap-break-word">{row.teacherEmail}</p>
                   )}
