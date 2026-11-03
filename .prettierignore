@@ -13,3 +13,4 @@ send-test-email.js
 src/generated/
 test-results/
 VALIDACAO_PROJETO.md
+.claude/
