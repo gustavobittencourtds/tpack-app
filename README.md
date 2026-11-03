@@ -6,7 +6,7 @@ O que o sistema precisa fazer está em [docs/v2-especificacao.md](docs/v2-especi
 
 ## Como rodar
 
-Requer Node.js 22.12 ou mais recente. Não é preciso instalar Postgres nem Docker.
+Requer Node.js 22, a partir da 22.12. É a versão dos testes e da Vercel. Não é preciso instalar Postgres nem Docker.
 
 ```bash
 npm install

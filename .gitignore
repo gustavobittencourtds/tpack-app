@@ -31,3 +31,6 @@ Desktop.ini
 # Logs
 *.log
 .neon
+
+# Projeto ligado na Vercel
+.vercel

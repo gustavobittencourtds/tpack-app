@@ -39,11 +39,17 @@ npm i -g vercel
 vercel login
 ```
 
+O projeto é o `tpack-v2`, da equipe TPACK, em https://tpack-v2.vercel.app. Numa máquina nova, ligue a pasta a ele uma vez:
+
+```bash
+vercel link --yes --project tpack-v2
+```
+
 ```bash
 vercel deploy --prod
 ```
 
-O arquivo `.vercelignore` impede o envio do `.env`, do `.env.local` e de outros arquivos locais.
+O arquivo `.vercelignore` impede o envio do `.env`, do `.env.local` e de outros arquivos locais. O `vercel.json` fixa o framework Next.js e a região, e o `engines` do `package.json` fixa o Node 22, a versão dos testes.
 
 ## Depois de publicar
 
