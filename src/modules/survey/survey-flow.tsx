@@ -195,7 +195,10 @@ export function SurveyFlow({
 
   if (isDone) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4 py-10">
+      <main
+        id="conteudo"
+        className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4 py-10"
+      >
         <h1 ref={headingRef} tabIndex={-1} className="text-4xl outline-none">
           Resposta enviada
         </h1>
@@ -209,7 +212,7 @@ export function SurveyFlow({
 
   if (!hasConsent) {
     return (
-      <main className="min-h-dvh">
+      <main id="conteudo" className="min-h-dvh">
         <header className="bg-brand px-4 py-8 text-white">
           <div className="mx-auto max-w-2xl">
             <p className="text-brand-accent font-semibold">Convite de {schoolName}</p>
@@ -255,7 +258,7 @@ export function SurveyFlow({
   const progress = isReview ? 100 : Math.round((step / sections.length) * 100);
 
   return (
-    <main className="flex min-h-dvh flex-col" onFocus={keepFocusVisible}>
+    <main id="conteudo" className="flex min-h-dvh flex-col" onFocus={keepFocusVisible}>
       <header className="bg-brand px-4 pt-5 pb-6 text-white">
         <div className="mx-auto max-w-2xl">
           <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm font-medium">

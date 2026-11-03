@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </p>
         </div>
       </aside>
-      <main className="flex items-center justify-center px-4 py-10 md:px-6">
+      <main id="conteudo" className="flex items-center justify-center px-4 py-10 md:px-6">
         <div className="w-full max-w-100">{children}</div>
       </main>
     </div>

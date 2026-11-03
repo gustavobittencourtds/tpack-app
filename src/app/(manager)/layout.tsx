@@ -18,7 +18,7 @@ export default async function ManagerLayout({ children }: { children: ReactNode 
         <p className="text-brand-muted truncate px-3 text-sm">{manager.schoolName}</p>
         <SignOutButton className="mt-auto hidden justify-start rounded-[10px] px-3 hover:bg-white/10 md:flex" />
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-10 md:px-14">
+      <main id="conteudo" className="min-w-0 flex-1 px-4 py-10 md:px-14">
         <div className="mx-auto max-w-270">{children}</div>
       </main>
     </div>

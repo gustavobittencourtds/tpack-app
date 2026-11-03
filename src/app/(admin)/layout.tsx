@@ -23,7 +23,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-270 px-4 py-10">{children}</main>
+      <main id="conteudo" className="mx-auto max-w-270 px-4 py-10">
+        {children}
+      </main>
     </div>
   );
 }

@@ -1,0 +1,15 @@
+# Segredos locais nunca vão para a Vercel: as variáveis de produção ficam no painel dela.
+.env
+.env.*
+!.env.example
+
+# Arquivos locais e sem relação com o sistema.
+.local/
+.cursor/
+.neon
+assets_email/
+send-test-email.js
+VALIDACAO_PROJETO.md
+docs/v1-readme.md
+test-results/
+playwright-report/

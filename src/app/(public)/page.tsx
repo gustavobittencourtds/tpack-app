@@ -41,6 +41,9 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-310 flex-wrap items-center justify-between gap-4 p-6">
           <Logo />
           <nav aria-label="Principal" className="flex flex-wrap items-center gap-2 font-medium">
+            <Link href="/guia" className="flex min-h-11 items-center px-3.5">
+              O modelo TPACK
+            </Link>
             <a href="#como-funciona" className="flex min-h-11 items-center px-3.5">
               Como funciona
             </a>
@@ -50,7 +53,7 @@ export default function HomePage() {
           </nav>
         </div>
       </header>
-      <main>
+      <main id="conteudo">
         <section className="bg-brand text-white">
           <div className="mx-auto flex max-w-310 flex-wrap items-end gap-14 px-6 pt-10 md:pt-14">
             <div className="min-w-0 flex-[1_1_520px] md:pb-18">

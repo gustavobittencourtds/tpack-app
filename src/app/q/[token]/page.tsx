@@ -15,7 +15,10 @@ interface SurveyPageProps {
 
 function Message({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4 py-10">
+    <main
+      id="conteudo"
+      className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4 py-10"
+    >
       <h1 className="text-4xl">{title}</h1>
       <p className="text-muted text-lg leading-relaxed">{children}</p>
     </main>

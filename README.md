@@ -32,7 +32,7 @@ npm run db:deploy
 npm run dev
 ```
 
-Com `EMAIL_TRANSPORT="console"`, os e-mails aparecem no terminal em vez de serem enviados. Para testar com banco e e-mails reais, siga [docs/configurar-neon-e-gmail.md](docs/configurar-neon-e-gmail.md).
+Com `EMAIL_TRANSPORT="console"`, os e-mails aparecem no terminal em vez de serem enviados. Para testar com banco e e-mails reais, siga [docs/configurar-neon-e-gmail.md](docs/configurar-neon-e-gmail.md). Para publicar, siga [docs/publicar-na-vercel.md](docs/publicar-na-vercel.md).
 
 ## Administrador da plataforma
 

@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { CONSTRUCT_DESCRIPTIONS } from "./constructs";
 import { filtersQuery } from "./filters";
 import { LowMeanTag, MeanBar } from "./mean-bar";
 import type { RoundReport, SectionResult } from "./service";
@@ -13,7 +14,7 @@ function SectionDetail({ section }: { section: SectionResult }) {
     <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="font-display text-xl font-bold tracking-tight">{section.title}</h3>
-        {section.construct && (
+        {section.kind === "CONSTRUCT" && section.construct && (
           <p className="text-muted text-sm">
             Nota do construto:{" "}
             <strong className="text-ink">
@@ -22,6 +23,9 @@ function SectionDetail({ section }: { section: SectionResult }) {
           </p>
         )}
       </div>
+      {CONSTRUCT_DESCRIPTIONS[section.key] && (
+        <p className="text-muted mt-1 max-w-3xl text-sm">{CONSTRUCT_DESCRIPTIONS[section.key]}</p>
+      )}
       <ul className="mt-3 flex flex-col gap-2">
         {section.questions.map((question) => (
           <li key={question.id}>
