@@ -5,6 +5,12 @@ import { PrismaClient, type SchoolStatus } from "@/generated/prisma/client";
 
 export const DEFAULT_TEST_PASSWORD = "senha-de-teste-123";
 
+// Os testes apagam todas as tabelas. Nunca podem rodar contra um banco remoto, como o do Neon.
+const testDatabaseHost = new URL(String(process.env.DATABASE_URL)).hostname;
+if (!["127.0.0.1", "localhost"].includes(testDatabaseHost)) {
+  throw new Error(`Testes recusados: o banco ${testDatabaseHost} não é local.`);
+}
+
 export const testDb = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
