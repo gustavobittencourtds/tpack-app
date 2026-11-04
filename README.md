@@ -75,6 +75,8 @@ tests/         utilitários de teste e testes de navegador
 
 A dependência tem uma só direção: tela, action, service e banco. O ESLint impede que telas acessem o banco e que módulos dependam de rotas.
 
+As rotas e as server actions, com quem pode chamar cada uma, estão em [docs/rotas-e-acoes.md](docs/rotas-e-acoes.md).
+
 Regras que valem para todo o código:
 
 - **Acesso:** toda página e action do gestor chama `requireManager()`. O layout não basta, porque não é executado de novo em navegações internas.

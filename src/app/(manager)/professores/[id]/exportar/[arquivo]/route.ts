@@ -1,37 +1,30 @@
 import { requireManager } from "@/lib/auth/guards";
+import { fileResponse, notFoundResponse } from "@/lib/download";
 import { teacherAnswersCsv } from "@/modules/reports/csv";
 import { teacherHistoryPdf } from "@/modules/reports/pdf";
 import { getTeacherHistory } from "@/modules/reports/service";
+import { teacherIdSchema } from "@/modules/teachers/schemas";
 
 interface ExportContext {
   params: Promise<{ id: string; arquivo: string }>;
 }
 
-function download(body: string | ArrayBuffer, filename: string, contentType: string) {
-  return new Response(body, {
-    headers: {
-      "Content-Type": contentType,
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      // Há dados pessoais: nada de cache compartilhado.
-      "Cache-Control": "private, no-store",
-    },
-  });
-}
-
 export async function GET(_request: Request, { params }: ExportContext) {
   const manager = await requireManager();
-  const { id, arquivo } = await params;
+  const { id: rawId, arquivo } = await params;
+  const id = teacherIdSchema.safeParse(rawId);
+  if (!id.success) return notFoundResponse();
 
-  const history = await getTeacherHistory(manager.schoolId, id);
-  if (!history) return new Response("Não encontrado", { status: 404 });
+  const history = await getTeacherHistory(manager.schoolId, id.data);
+  if (!history) return notFoundResponse();
 
-  const name = `professor-${id.slice(-6)}`;
+  const name = `professor-${id.data.slice(-6)}`;
   switch (arquivo) {
     case "respostas.csv":
-      return download(teacherAnswersCsv(history), `${name}.csv`, "text/csv; charset=utf-8");
+      return fileResponse(teacherAnswersCsv(history), `${name}.csv`, "text/csv; charset=utf-8");
     case "respostas.pdf":
-      return download(teacherHistoryPdf(history), `${name}.pdf`, "application/pdf");
+      return fileResponse(teacherHistoryPdf(history), `${name}.pdf`, "application/pdf");
     default:
-      return new Response("Não encontrado", { status: 404 });
+      return notFoundResponse();
   }
 }

@@ -179,3 +179,14 @@ test("as páginas trazem a política de segurança", async ({ page }) => {
   expect(policy).toContain("object-src 'none'");
   expect(policy).not.toContain("unsafe-eval");
 });
+
+test("o Better Auth só expõe os endpoints que as telas usam", async ({ request }) => {
+  test.skip(test.info().project.name !== "chromium", "Não depende do navegador.");
+
+  for (const path of ["update-user", "change-email", "delete-user", "list-sessions"]) {
+    const response = await request.post(`/api/auth/${path}`, { data: {} });
+    expect(response.status(), path).toBe(404);
+  }
+  const session = await request.get("/api/auth/get-session");
+  expect(session.status()).toBe(200);
+});

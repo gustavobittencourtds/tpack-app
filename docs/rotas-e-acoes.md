@@ -1,0 +1,109 @@
+# Rotas e ações do servidor
+
+A v2 não tem uma API REST como a v1. As telas chamam o servidor por **server actions** (funções em `src/modules/*/actions.ts`), e só três **rotas** respondem a requisições diretas. Este documento lista todas, com quem pode chamar cada uma e o que ela faz.
+
+## Regras que valem para todas
+
+- **Acesso primeiro:** a primeira linha de cada action ou rota confere quem chamou. Gestor usa `requireManager()`, administrador usa `requirePlatformAdmin()`, e o questionário confere o link assinado.
+- **Escola vem da sessão:** o `schoolId` vem sempre de `requireManager()`. Nenhuma action aceita um id de escola vindo do navegador.
+- **Validação:** toda entrada passa pelo Zod antes do service. Ids aceitam até 64 caracteres.
+- **Erros:** um `AppError` vira a mensagem dele na tela. Qualquer outro erro vira "Não foi possível concluir agora. Tente novamente.", e o log não registra respostas, links nem senhas.
+- **Formato:** as actions de formulário recebem `(estadoAnterior, formData)` e devolvem um `ActionState` (`idle`, `success` ou `error` com `fieldErrors`), definido em `src/lib/action-state.ts`. Algumas terminam com `redirect()`.
+- **Origem:** o Next.js só aceita server actions chamadas pelo próprio site. As rotas de exportação são `GET`, sem efeito colateral.
+
+## Rotas
+
+| Método        | Caminho                                    | Quem pode                     | O que faz                                                                |
+| ------------- | ------------------------------------------ | ----------------------------- | ------------------------------------------------------------------------ |
+| `GET`, `POST` | `/api/auth/*`                              | Depende do endpoint           | Autenticação do Better Auth. Só os endpoints da tabela abaixo respondem. |
+| `GET`         | `/rodadas/[id]/exportar/estatisticas.csv`  | Gestor da escola da rodada    | Estatísticas por questão. Respeita os filtros da tela (`area`, `etapa`). |
+| `GET`         | `/rodadas/[id]/exportar/respostas.csv`     | Gestor da escola da rodada    | Uma linha por professor, com todas as respostas.                         |
+| `GET`         | `/rodadas/[id]/exportar/relatorio.pdf`     | Gestor da escola da rodada    | Relatório completo da rodada. Respeita os filtros.                       |
+| `GET`         | `/professores/[id]/exportar/respostas.csv` | Gestor da escola do professor | Histórico do professor em todas as rodadas.                              |
+| `GET`         | `/professores/[id]/exportar/respostas.pdf` | Gestor da escola do professor | O mesmo histórico, em PDF.                                               |
+
+As rotas de exportação devolvem `404` para id inválido, arquivo desconhecido ou rodada e professor de outra escola, e mandam para `/entrar` quem não entrou. Os arquivos saem com `Cache-Control: private, no-store`, porque têm dados pessoais.
+
+### Endpoints do Better Auth
+
+A rota `/api/auth/*` só repassa os endpoints da lista em `src/lib/auth/allowed-paths.ts`. Os demais, como troca de e-mail, edição do usuário, exclusão de conta, login social e gestão de sessões, devolvem `404`, porque pulariam as regras do sistema.
+
+| Endpoint                       | Usado em                                    | Limite               |
+| ------------------------------ | ------------------------------------------- | -------------------- |
+| `POST /sign-in/email`          | Tela de login                               | 5 por minuto         |
+| `POST /sign-out`               | Botão "Sair"                                | 100 por minuto       |
+| `GET /get-session`             | Sessão atual                                | 100 por minuto       |
+| `POST /change-password`        | Minha conta                                 | 5 por minuto         |
+| `POST /request-password-reset` | Esqueci a senha                             | 3 a cada 15 minutos  |
+| `POST /reset-password`         | Redefinir senha                             | 10 a cada 15 minutos |
+| `GET /reset-password/[token]`  | Link do e-mail de redefinição               | 100 por minuto       |
+| `GET /ok`, `GET /error`        | Verificação e erros internos do Better Auth | 100 por minuto       |
+
+Os limites valem por endereço IP e ficam no banco, na tabela `RateLimit`. O cadastro pelo Better Auth fica fechado: escola e gestor são criados juntos por `registerSchoolAction`.
+
+## Server actions
+
+### Escolas e administração (`src/modules/schools/actions.ts`)
+
+| Action                    | Quem pode                | Recebe                                            | O que faz                                                                                                                                     |
+| ------------------------- | ------------------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registerSchoolAction`    | Qualquer pessoa          | Nome da escola, nome, e-mail, senha e confirmação | Cria a escola pendente e o gestor, e avisa os administradores. Responde igual para e-mail novo ou já cadastrado. Limite de 5 por hora por IP. |
+| `approveSchoolAction`     | Administrador            | `schoolId`                                        | Aprova uma escola pendente ou recusada e avisa o gestor por e-mail.                                                                           |
+| `rejectSchoolAction`      | Administrador            | `schoolId`                                        | Recusa uma escola pendente e avisa o gestor.                                                                                                  |
+| `createAdminSchoolAction` | Administrador sem escola | Nome da escola                                    | Cria a escola do administrador, já aprovada, e leva ao painel.                                                                                |
+| `retryEmailsAction`       | Administrador            | Nada                                              | Tenta enviar de novo os e-mails da plataforma que falharam.                                                                                   |
+
+### Conta (`src/modules/account/actions.ts`)
+
+| Action                | Quem pode   | Recebe                                          | O que faz                                                                                                                                        |
+| --------------------- | ----------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `updateProfileAction` | Quem entrou | Nome e, para gestores aprovados, nome da escola | Salva o nome da pessoa e o da escola dela. O e-mail não muda. Quem não é gestor aprovado e envia nome de escola é redirecionado sem salvar nada. |
+
+### Professores (`src/modules/teachers/actions.ts`)
+
+| Action                 | Quem pode | Recebe                         | O que faz                                                                                                |
+| ---------------------- | --------- | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `createTeacherAction`  | Gestor    | Nome, e-mail, área e etapa     | Cadastra o professor e volta à lista. E-mail repetido na escola dá erro no campo.                        |
+| `updateTeacherAction`  | Gestor    | `teacherId` e os mesmos campos | Altera o professor e volta à lista.                                                                      |
+| `archiveTeacherAction` | Gestor    | `teacherId`                    | Arquiva o professor. Ele sai das listas de envio, mas o histórico continua.                              |
+| `restoreTeacherAction` | Gestor    | `teacherId`                    | Restaura um professor arquivado.                                                                         |
+| `deleteTeacherAction`  | Gestor    | `teacherId`                    | Exclui o professor. Convites já respondidos ficam anônimos nos relatórios.                               |
+| `previewImportAction`  | Gestor    | Arquivo CSV, até 512 KB        | Mostra o que será importado, sem gravar nada.                                                            |
+| `confirmImportAction`  | Gestor    | O mesmo arquivo                | Lê o arquivo de novo e importa, ignorando os e-mails repetidos. A prévia vinda do navegador não é usada. |
+
+### Rodadas (`src/modules/rounds/actions.ts`)
+
+| Action                   | Quem pode | Recebe                                          | O que faz                                                                                                                                             |
+| ------------------------ | --------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saveRoundAction`        | Gestor    | Título, prazo, mensagem, professores e `intent` | Salva o rascunho. Com `intent=send`, abre a rodada e leva à tela de envio.                                                                            |
+| `deleteDraftAction`      | Gestor    | `roundId`                                       | Exclui um rascunho.                                                                                                                                   |
+| `processEmailsAction`    | Gestor    | `roundId`                                       | Envia um lote de 5 e-mails e devolve o progresso. A tela chama de novo até acabar. Em caso de falha, devolve `null`, e a tela mostra o erro genérico. |
+| `closeRoundAction`       | Gestor    | `roundId`                                       | Encerra a rodada antes do prazo.                                                                                                                      |
+| `extendRoundAction`      | Gestor    | `roundId` e novo prazo                          | Muda o prazo e reabre a rodada, se estava encerrada.                                                                                                  |
+| `remindPendingAction`    | Gestor    | `roundId`                                       | Envia lembrete a quem não respondeu. Um lembrete por hora, no máximo.                                                                                 |
+| `addTeachersAction`      | Gestor    | `roundId` e professores                         | Convida mais professores para uma rodada aberta.                                                                                                      |
+| `cancelInvitationAction` | Gestor    | `invitationId`                                  | Cancela um convite ainda não respondido. O link deixa de valer.                                                                                       |
+| `resendInvitationAction` | Gestor    | `invitationId`                                  | Envia um link novo e invalida o anterior. Para quem já respondeu, permite responder de novo, mantendo a resposta antiga até o novo envio.             |
+
+Todos os envios respeitam a cota diária de 450 e-mails, somando todas as escolas.
+
+### Questionário (`src/modules/survey/actions.ts`)
+
+Estas actions são públicas. O acesso vem só do link assinado, `/q/<convite>.<assinatura>`, e nenhuma aceita um id de convite vindo do navegador. Elas devolvem `{ ok: true }` ou `{ ok: false, reason }` em vez de `ActionState`, porque não vêm de formulários.
+
+| Action               | Recebe                       | O que faz                                                                               |
+| -------------------- | ---------------------------- | --------------------------------------------------------------------------------------- |
+| `giveConsentAction`  | Token                        | Registra o aceite, com a versão do texto.                                               |
+| `saveAnswerAction`   | Token, id da questão e valor | Salva uma resposta: de 1,0 a 5,0 em décimos, ou o comentário.                           |
+| `submitSurveyAction` | Token                        | Envia as respostas, que ficam travadas, e manda a confirmação com a cópia ao professor. |
+
+Os motivos de falha são `unavailable` (link inválido, trocado, cancelado ou rodada encerrada), `rate_limited`, `consent_required`, `invalid_answer` e `incomplete`. O limite é de 600 chamadas por minuto por IP e 240 respostas salvas por minuto por convite.
+
+## Como criar uma nova
+
+1. Escreva a regra no `service.ts` do módulo, recebendo o `schoolId` como parâmetro.
+2. Crie a action em `actions.ts`, com `"use server"`. A primeira linha chama o guard, depois vem a validação com o schema do módulo, e por fim o service dentro de `try`, com os erros convertidos como nas actions vizinhas.
+3. Teste em `actions.integration.test.ts`, incluindo quem não entrou, quem não tem permissão e o acesso a dados de outra escola.
+4. Acrescente a action neste documento.
+
+Uma rota nova só vale a pena quando a resposta não é uma tela nem um formulário, como um arquivo para baixar. Ela segue os mesmos passos e usa `fileResponse` e `notFoundResponse`, de `src/lib/download.ts`.
