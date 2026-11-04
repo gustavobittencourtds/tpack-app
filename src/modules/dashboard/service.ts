@@ -7,6 +7,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Prazo próximo o bastante para pedir atenção do gestor. */
 const DEADLINE_WARNING_DAYS = 3;
 
+function pendingText(count: number) {
+  return count === 1 ? "falta 1 professor responder" : `faltam ${count} professores responder`;
+}
+
 export function daysUntil(date: Date, now = new Date()) {
   return Math.max(0, Math.ceil((date.getTime() - now.getTime()) / DAY_MS));
 }
@@ -57,7 +61,7 @@ export async function getDashboard(schoolId: string) {
           {
             roundId: round.id,
             kind: "deadline" as const,
-            text: `${round.label}: encerra ${round.daysLeft === 0 ? "hoje" : round.daysLeft === 1 ? "amanhã" : `em ${round.daysLeft} dias`}, com ${round.invited - round.answered} pendentes`,
+            text: `${round.label}: encerra ${round.daysLeft === 0 ? "hoje" : round.daysLeft === 1 ? "amanhã" : `em ${round.daysLeft} dias`}, ${pendingText(round.invited - round.answered)}`,
           },
         ]
       : []),

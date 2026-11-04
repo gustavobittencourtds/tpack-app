@@ -236,7 +236,8 @@ test("não avança com questões sem resposta", async ({ page }) => {
 
   await page.getByRole("button", { name: "Avançar" }).click();
 
-  await expect(page.getByText("Responda a todas as questões desta seção")).toBeVisible();
+  await expect(page.getByText("Faltam responder 4 questões desta seção.")).toBeVisible();
+  await expect(page.getByText("Falta responder esta questão")).toHaveCount(4);
   await expect(page.getByText("Seção 1 de 9")).toBeVisible();
 });
 

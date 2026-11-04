@@ -19,6 +19,11 @@ export function LoginForm() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    // Mensagens próprias, em vez das do navegador, que mudam de idioma e de aparência.
+    if (!String(form.get("email")).trim() || !String(form.get("password"))) {
+      setError("Informe o e-mail e a senha.");
+      return;
+    }
 
     startTransition(async () => {
       setError(null);
@@ -42,7 +47,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       {error && (
         <Alert variant="danger" role="alert">
           {error}

@@ -71,6 +71,23 @@ export default async function RoundPage({ params, searchParams }: RoundPageProps
           · {round.answered} de {round.invited} responderam ({round.responseRate}%) ·{" "}
           {isOpen ? "encerra em" : "prazo até"} {formatDate(round.closesAt)}
         </p>
+        {/* O relatório é longo: os atalhos levam direto à lista de convites, onde ficam as ações. */}
+        <nav aria-label="Nesta página" className="mt-4 flex flex-wrap gap-2">
+          {report && (
+            <a
+              href="#resultados"
+              className="border-line-strong bg-surface hover:bg-primary-soft flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold"
+            >
+              Resultados
+            </a>
+          )}
+          <a
+            href="#professores"
+            className="border-line-strong bg-surface hover:bg-primary-soft flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold"
+          >
+            Professores e convites ({round.invited})
+          </a>
+        </nav>
       </header>
 
       <SendProgress
@@ -88,10 +105,20 @@ export default async function RoundPage({ params, searchParams }: RoundPageProps
         hasPending={hasPending}
       />
 
-      {report && <RoundReportView report={report} />}
+      {report && (
+        <div id="resultados" className="scroll-mt-4">
+          <RoundReportView report={report} />
+        </div>
+      )}
 
-      <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">
-        <h2 className="text-2xl">Professores</h2>
+      <section
+        id="professores"
+        className="border-line bg-surface scroll-mt-4 rounded-[18px] border p-4 sm:p-6"
+      >
+        <h2 className="text-2xl">Professores e convites</h2>
+        <p className="text-muted mt-1 text-sm">
+          Situação de cada convite. Daqui você reenvia o link ou cancela um convite pendente.
+        </p>
         <ul className="mt-3">
           {round.invitations.map((row) => {
             const note = deliveryNote(row);

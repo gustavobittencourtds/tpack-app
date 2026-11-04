@@ -86,6 +86,8 @@ export function SurveyFlow({
   const [isDone, setIsDone] = useState(false);
   const [isReturningToReview, setIsReturningToReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Depois de uma tentativa de avançar, as questões sem resposta ficam destacadas.
+  const [showMissing, setShowMissing] = useState(false);
   const [isPending, startTransition] = useTransition();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isFirstRender = useRef(true);
@@ -132,6 +134,7 @@ export function SurveyFlow({
 
   function goTo(target: number) {
     setError(null);
+    setShowMissing(false);
     startTransition(async () => {
       if (await saver.flush()) setStep(target);
       else setError("Não foi possível salvar as respostas. Verifique a conexão e tente de novo.");
@@ -140,7 +143,12 @@ export function SurveyFlow({
 
   function handleNext() {
     if (missing.length > 0) {
-      setError("Responda a todas as questões desta seção para avançar.");
+      setShowMissing(true);
+      setError(
+        missing.length === 1
+          ? "Falta responder 1 questão desta seção. Ela está destacada abaixo."
+          : `Faltam responder ${missing.length} questões desta seção. Elas estão destacadas abaixo.`,
+      );
       document.getElementById(String(missing[0]?.id))?.focus({ preventScroll: true });
       document
         .getElementById(String(missing[0]?.id))
@@ -347,44 +355,56 @@ export function SurveyFlow({
             ))}
           </>
         ) : (
-          section?.questions.map((question) => (
-            <section
-              key={question.id}
-              className="border-line bg-surface scroll-mt-4 rounded-2xl border p-4 sm:p-5"
-            >
-              {question.type === "SCALE" ? (
-                <>
-                  <p
-                    id={`${question.id}-texto`}
-                    className="mb-3 text-[17px] leading-snug font-medium"
-                  >
-                    {question.text}
-                  </p>
-                  {question.note && <p className="text-muted mb-3 text-sm">{question.note}</p>}
-                  <ScaleSlider
-                    id={question.id}
-                    label={question.text}
-                    value={answers[question.id]}
-                    onChange={(value) => handleAnswer(question.id, value)}
-                  />
-                </>
-              ) : (
-                <>
-                  <Label htmlFor={question.id} className="text-[17px] leading-snug font-medium">
-                    {question.text} (opcional)
-                  </Label>
-                  <textarea
-                    id={question.id}
-                    rows={5}
-                    maxLength={MAX_COMMENT_LENGTH}
-                    value={answers[question.id] ?? ""}
-                    onChange={(event) => handleAnswer(question.id, event.target.value)}
-                    className="border-line-strong bg-surface mt-3 w-full rounded-xl border px-3.5 py-3 text-base"
-                  />
-                </>
-              )}
-            </section>
-          ))
+          section?.questions.map((question) => {
+            const isMissing =
+              showMissing && question.type === "SCALE" && answers[question.id] === undefined;
+            return (
+              <section
+                key={question.id}
+                className={cn(
+                  "bg-surface scroll-mt-4 rounded-2xl border p-4 sm:p-5",
+                  isMissing ? "border-danger ring-danger/20 ring-2" : "border-line",
+                )}
+              >
+                {question.type === "SCALE" ? (
+                  <>
+                    {isMissing && (
+                      <p className="text-danger mb-2 text-sm font-semibold">
+                        Falta responder esta questão
+                      </p>
+                    )}
+                    <p
+                      id={`${question.id}-texto`}
+                      className="mb-3 text-[17px] leading-snug font-medium"
+                    >
+                      {question.text}
+                    </p>
+                    {question.note && <p className="text-muted mb-3 text-sm">{question.note}</p>}
+                    <ScaleSlider
+                      id={question.id}
+                      label={question.text}
+                      value={answers[question.id]}
+                      onChange={(value) => handleAnswer(question.id, value)}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Label htmlFor={question.id} className="text-[17px] leading-snug font-medium">
+                      {question.text} (opcional)
+                    </Label>
+                    <textarea
+                      id={question.id}
+                      rows={5}
+                      maxLength={MAX_COMMENT_LENGTH}
+                      value={answers[question.id] ?? ""}
+                      onChange={(event) => handleAnswer(question.id, event.target.value)}
+                      className="border-line-strong bg-surface mt-3 w-full rounded-xl border px-3.5 py-3 text-base"
+                    />
+                  </>
+                )}
+              </section>
+            );
+          })
         )}
       </div>
 

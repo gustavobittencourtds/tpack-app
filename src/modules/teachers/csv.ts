@@ -58,10 +58,23 @@ export function decodeCsv(bytes: Uint8Array) {
   }
 }
 
+/**
+ * Excel em português separa as colunas com ponto e vírgula. O separador vem do cabeçalho, que
+ * nunca tem vírgulas nos nomes: o palpite automático do Papa Parse errava em arquivos de duas
+ * colunas separados por ponto e vírgula.
+ */
+function detectDelimiter(text: string) {
+  const header = text.split(/\r?\n/, 1)[0] ?? "";
+  const count = (delimiter: string) => header.split(delimiter).length - 1;
+  return [";", "\t", ","].reduce((best, delimiter) =>
+    count(delimiter) > count(best) ? delimiter : best,
+  );
+}
+
 export function parseTeacherCsv(text: string): ParsedCsv {
-  // Excel em português separa as colunas com ponto e vírgula.
-  const { data } = Papa.parse<string[]>(text.replace(/^﻿/, ""), {
-    delimitersToGuess: [";", ",", "\t"],
+  const clean = text.replace(/^﻿/, "");
+  const { data } = Papa.parse<string[]>(clean, {
+    delimiter: detectDelimiter(clean),
   });
 
   const [headerRow, ...lines] = data;

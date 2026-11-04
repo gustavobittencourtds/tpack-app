@@ -10,6 +10,15 @@ function rowsOf(text: string) {
 describe("parseTeacherCsv", () => {
   it("lê um arquivo separado por vírgula", () => {
     const [row] = rowsOf("nome,email\nAna Lima,ana@example.com");
+    expect(row).toMatchObject({ status: "valid" });
+  });
+
+  it.each([
+    ["ponto e vírgula", "nome;email\nAna Lima;ana@example.com\n"],
+    ["tabulação", "nome\temail\nAna Lima\tana@example.com"],
+    ["quebra de linha do Windows", "nome;email\r\nAna Lima;ana@example.com\r\n"],
+  ])("aceita duas colunas separadas por %s", (_label, text) => {
+    const [row] = rowsOf(text);
 
     expect(row).toMatchObject({
       line: 2,
@@ -67,7 +76,10 @@ describe("parseTeacherCsv", () => {
       [3, "invalid"],
       [5, "valid"],
     ]);
-    expect(rows[1]?.issues).toEqual(["Informe o nome.", "Informe um e-mail válido."]);
+    expect(rows[1]?.issues).toEqual([
+      "O nome precisa ter pelo menos 2 letras.",
+      "Informe um e-mail válido.",
+    ]);
   });
 
   it("aponta área e etapa desconhecidas", () => {

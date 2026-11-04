@@ -22,11 +22,14 @@ const GENERIC_ERROR = "Não foi possível concluir agora. Tente novamente.";
 
 function toErrorState(error: unknown): ActionState {
   if (error instanceof AppError) {
-    return {
-      status: "error",
-      message: error.message,
-      ...(error.code === "TEACHER_DUPLICATE" && { fieldErrors: { email: error.message } }),
-    };
+    // O e-mail repetido aparece no próprio campo. O aviso do topo só aponta para ele.
+    return error.code === "TEACHER_DUPLICATE"
+      ? {
+          status: "error",
+          message: "Revise os campos destacados.",
+          fieldErrors: { email: error.message },
+        }
+      : { status: "error", message: error.message };
   }
   console.error("Falha em uma operação de professores");
   return { status: "error", message: GENERIC_ERROR };

@@ -35,7 +35,11 @@ export function AppNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Principal" className="flex flex-wrap gap-1 font-medium md:flex-col">
+    // No celular, uma linha que rola para o lado. No computador, a coluna da barra lateral.
+    <nav
+      aria-label="Principal"
+      className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 pb-1 font-medium md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0"
+    >
       {items.map(({ href, label, icon, exact }) => {
         const Icon = ICONS[icon];
         const isActive = pathname === href || (!exact && pathname.startsWith(`${href}/`));
@@ -45,7 +49,7 @@ export function AppNav({ items }: { items: NavItem[] }) {
             href={href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "flex min-h-11 items-center gap-2.5 rounded-[10px] px-3",
+              "flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] px-3 whitespace-nowrap md:gap-2.5",
               isActive ? "text-brand bg-white font-semibold" : "hover:bg-white/10",
             )}
           >

@@ -7,7 +7,8 @@ export const teacherSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Informe o nome.")
+    .min(1, "Informe o nome.")
+    .min(2, "O nome precisa ter pelo menos 2 letras.")
     .max(120, "Use até 120 caracteres no nome.")
     .regex(/^[^\r\n]+$/, "Use uma só linha no nome."),
   email: z

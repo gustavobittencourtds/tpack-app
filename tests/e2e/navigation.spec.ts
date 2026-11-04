@@ -104,6 +104,6 @@ test("o gestor vê e altera os próprios dados", async ({ page }, info) => {
 
   await page.getByLabel("Nome da escola").fill("x");
   await page.getByRole("button", { name: "Salvar dados" }).click();
-  await expect(page.getByText("Informe o nome da escola.")).toBeVisible();
+  await expect(page.getByText("O nome da escola precisa ter pelo menos 3 letras.")).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });

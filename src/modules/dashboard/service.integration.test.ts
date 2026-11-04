@@ -55,7 +55,9 @@ describe("painel", () => {
     });
     expect(dashboard.openRounds.map((item) => item.id)).toEqual([soon.id, later.id]);
     expect(dashboard.attention.map((item) => item.kind)).toEqual(["failed", "deadline"]);
-    expect(dashboard.attention[1]?.text).toContain("encerra em 2 dias, com 2 pendentes");
+    expect(dashboard.attention[1]?.text).toContain(
+      "encerra em 2 dias, faltam 2 professores responder",
+    );
     expect(dashboard.recentClosed).toHaveLength(1);
   });
 
