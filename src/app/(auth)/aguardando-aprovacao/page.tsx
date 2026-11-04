@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth/guards";
-import { getUserAccess } from "@/modules/access/service";
+import { getHomePath, getUserAccess } from "@/modules/access/service";
 import { SignOutButton } from "@/modules/auth/sign-out-button";
 
 export const metadata: Metadata = { title: "Aguardando aprovação" };
@@ -10,10 +10,11 @@ export default async function PendingApprovalPage() {
   const session = await getCurrentSession();
   if (!session) redirect("/entrar");
 
-  const { school } = await getUserAccess(session.user.id);
-  if (school?.status === "APPROVED") redirect("/painel");
+  const access = await getUserAccess(session.user.id);
+  const homePath = getHomePath(access);
+  if (homePath !== "/aguardando-aprovacao") redirect(homePath);
 
-  const isRejected = school?.status === "REJECTED";
+  const isRejected = access.school?.status === "REJECTED";
 
   return (
     <div className="flex flex-col items-start gap-4">

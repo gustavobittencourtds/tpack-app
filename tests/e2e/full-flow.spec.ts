@@ -42,7 +42,7 @@ test("fluxo completo: cadastro, aprovação, professores, rodada, resposta e rel
 
   // 1. A escola pede acesso.
   await page.goto("/");
-  await page.getByRole("link", { name: "Solicitar acesso" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Solicitar acesso" }).click();
   await page.getByLabel("Nome da escola").fill(schoolName);
   await page.getByLabel("Seu nome").fill("Gestora Completa");
   await page.getByLabel("E-mail").fill(managerEmail);
@@ -149,7 +149,7 @@ test("fluxo completo: cadastro, aprovação, professores, rodada, resposta e rel
 test("o guia público explica o modelo e é acessível", async ({ page }) => {
   const violations = watchSecurityPolicy(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "O modelo TPACK" }).click();
+  await page.getByRole("contentinfo").getByRole("link", { name: "O modelo TPACK" }).click();
 
   await expect(page).toHaveURL(/\/guia$/);
   await expect(page.getByRole("heading", { name: "Os sete construtos" })).toBeVisible();

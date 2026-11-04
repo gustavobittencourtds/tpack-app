@@ -77,8 +77,11 @@ test("o administrador é avisado de cada solicitação", async ({ page }, info) 
   await expect
     .poll(() => readEmails().some((email) => email.text.includes(account.schoolName)))
     .toBe(true);
-  const notice = readEmails().find((email) => email.text.includes(account.schoolName));
-  expect(notice?.to).toBe(ADMIN_EMAIL);
+  // Outros testes criam administradores. Todos são avisados, inclusive o padrão.
+  const recipients = readEmails()
+    .filter((email) => email.text.includes(account.schoolName))
+    .map((email) => email.to);
+  expect(recipients).toContain(ADMIN_EMAIL);
 });
 
 test("recusar pede confirmação e o gestor continua sem acesso", async ({ page }, info) => {

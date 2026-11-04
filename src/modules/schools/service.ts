@@ -97,6 +97,48 @@ export async function registerSchool(input: RegisterSchoolInput) {
   }
 }
 
+/**
+ * O administrador também pode aplicar o questionário. A escola dele não passa por análise, porque
+ * seria ele mesmo quem a aprovaria.
+ */
+export async function createAdminSchool(adminId: string, schoolName: string) {
+  try {
+    return await db.$transaction(async (tx) => {
+      const admin = await tx.user.findUnique({
+        where: { id: adminId },
+        select: { isPlatformAdmin: true },
+      });
+      if (!admin?.isPlatformAdmin) {
+        throw new AppError("NOT_PLATFORM_ADMIN", "Só o administrador pode criar uma escola assim.");
+      }
+
+      const school = await tx.school.create({
+        data: {
+          name: schoolName,
+          status: "APPROVED",
+          reviewedAt: new Date(),
+          reviewedById: adminId,
+          members: { create: { userId: adminId } },
+        },
+      });
+      await tx.auditLog.create({
+        data: { action: "SCHOOL_CREATED_BY_ADMIN", actorUserId: adminId, schoolId: school.id },
+      });
+      return school.id;
+    });
+  } catch (error) {
+    // Cada conta tem uma só escola.
+    if (isUniqueViolation(error)) {
+      throw new AppError("ALREADY_HAS_SCHOOL", "Sua conta já tem uma escola.");
+    }
+    throw error;
+  }
+}
+
+export async function renameSchool(schoolId: string, name: string) {
+  await db.school.update({ where: { id: schoolId }, data: { name } });
+}
+
 function toReviewItem(school: {
   id: string;
   name: string;

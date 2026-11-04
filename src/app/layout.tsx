@@ -14,7 +14,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${instrumentSans.variable} ${bricolage.variable}`}>
+    // O atributo faz o Next.js desligar a rolagem suave ao trocar de página, e não só em âncoras.
+    <html
+      lang="pt-BR"
+      data-scroll-behavior="smooth"
+      className={`${instrumentSans.variable} ${bricolage.variable}`}
+    >
       <body className="min-h-dvh">
         <a
           href="#conteudo"

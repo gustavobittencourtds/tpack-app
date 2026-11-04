@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getCurrentSession } from "@/lib/auth/guards";
+import { getSignedInHomePath } from "@/lib/auth/guards";
 import { LoginForm } from "@/modules/auth/login-form";
 
 export const metadata: Metadata = { title: "Entrar" };
 
 export default async function LoginPage() {
-  if (await getCurrentSession()) redirect("/painel");
+  const homePath = await getSignedInHomePath();
+  if (homePath) redirect(homePath);
 
   return (
     <div className="flex flex-col gap-8">

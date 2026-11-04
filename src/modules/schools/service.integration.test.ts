@@ -7,9 +7,15 @@ import {
   testDb,
 } from "@tests/support/factories";
 import { auth } from "@/lib/auth/auth";
-import { getUserAccess } from "@/modules/access/service";
+import { getHomePath, getUserAccess } from "@/modules/access/service";
 import type { RegisterSchoolInput } from "./schemas";
-import { approveSchool, listSchoolsForReview, registerSchool, rejectSchool } from "./service";
+import {
+  approveSchool,
+  createAdminSchool,
+  listSchoolsForReview,
+  registerSchool,
+  rejectSchool,
+} from "./service";
 
 const input: RegisterSchoolInput = {
   schoolName: "Escola Nova",
@@ -189,5 +195,48 @@ describe("análise de solicitações", () => {
     expect(pending.map((item) => item.id)).toEqual([older.id, newer.id]);
     expect(reviewed).toHaveLength(1);
     expect(pending[0]?.managerEmail).toContain("@example.com");
+  });
+});
+
+describe("escola do administrador", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    clearEmails();
+  });
+
+  it("nasce aprovada, sem e-mails, e libera a área da escola", async () => {
+    const { user: admin } = await createPlatformAdmin();
+
+    await createAdminSchool(admin.id, "Escola do Admin");
+
+    const access = await getUserAccess(admin.id);
+    expect(access).toMatchObject({
+      isPlatformAdmin: true,
+      school: { name: "Escola do Admin", status: "APPROVED" },
+    });
+    expect(getHomePath(access)).toBe("/painel");
+    expect(
+      await testDb.auditLog.count({
+        where: { action: "SCHOOL_CREATED_BY_ADMIN", actorUserId: admin.id },
+      }),
+    ).toBe(1);
+    expect(await testDb.emailOutbox.count()).toBe(0);
+  });
+
+  it("é uma só por conta", async () => {
+    const { user: admin } = await createPlatformAdmin();
+    await createAdminSchool(admin.id, "Primeira");
+
+    await expect(createAdminSchool(admin.id, "Segunda")).rejects.toThrow("já tem uma escola");
+    expect(await testDb.school.count()).toBe(1);
+  });
+
+  it("não serve para quem não é administrador", async () => {
+    const { user } = await createManager({ schoolStatus: "REJECTED" });
+
+    await expect(createAdminSchool(user.id, "Escola Aprovada Sozinha")).rejects.toThrow(
+      "Só o administrador",
+    );
+    expect(await testDb.school.count({ where: { status: "APPROVED" } })).toBe(0);
   });
 });

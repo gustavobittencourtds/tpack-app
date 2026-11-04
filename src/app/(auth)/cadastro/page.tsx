@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getCurrentSession } from "@/lib/auth/guards";
+import { getSignedInHomePath } from "@/lib/auth/guards";
 import { RegisterForm } from "@/modules/schools/register-form";
 
 export const metadata: Metadata = { title: "Solicitar acesso" };
 
 export default async function RegisterPage() {
-  if (await getCurrentSession()) redirect("/painel");
+  const homePath = await getSignedInHomePath();
+  if (homePath) redirect(homePath);
 
   return (
     <div className="flex flex-col gap-8">

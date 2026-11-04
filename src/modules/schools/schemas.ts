@@ -32,4 +32,7 @@ export const registerSchoolSchema = z
 
 export type RegisterSchoolInput = z.infer<typeof registerSchoolSchema>;
 
+export const schoolNameSchema = singleLineName("o nome da escola");
+export const personNameSchema = singleLineName("o seu nome");
+
 export const schoolIdSchema = z.string().min(1).max(64);

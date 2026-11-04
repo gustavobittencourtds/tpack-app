@@ -1,8 +1,19 @@
+import {
+  Activity,
+  AlertTriangle,
+  ChartColumn,
+  MoveHorizontal,
+  Percent,
+  Sigma,
+  SplitSquareVertical,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
-import { buttonVariants } from "@/components/ui/button";
+import Image from "next/image";
+import tpackFigure from "@/assets/tpack-original.png";
 import { CONSTRUCT_DESCRIPTIONS } from "@/modules/reports/constructs";
+import { METRIC_TEXTS, interpret } from "@/modules/reports/interpretation";
+import { summarize } from "@/modules/reports/statistics";
 
 export const metadata: Metadata = {
   title: "O modelo TPACK",
@@ -10,95 +21,85 @@ export const metadata: Metadata = {
     "O que é o modelo TPACK, como funciona o questionário TPACK.xs e como ler os resultados.",
 };
 
-const CONSTRUCTS = [
-  ["TK", "Conhecimento tecnológico"],
-  ["CK", "Conhecimento do conteúdo"],
-  ["PK", "Conhecimento pedagógico"],
-  ["PCK", "Conhecimento pedagógico do conteúdo"],
-  ["TCK", "Conhecimento tecnológico do conteúdo"],
-  ["TPK", "Conhecimento tecnológico pedagógico"],
-  ["TPACK", "Conhecimento tecnológico pedagógico do conteúdo"],
+const SECTIONS = [
+  ["o-que-e", "O que é"],
+  ["construtos", "Os sete construtos"],
+  ["questionario", "O questionário"],
+  ["metricas", "As métricas"],
+  ["alertas", "Quando o relatório alerta"],
 ] as const;
 
-const METRICS = [
-  ["Média", "O valor médio das respostas."],
-  ["Desvio padrão", "O quanto as respostas variaram em torno da média."],
-  ["Mediana", "A resposta do meio, quando todas são colocadas em ordem."],
-  ["Moda", "A resposta mais comum. Quando há empate, todas aparecem."],
-  ["Amplitude", "A diferença entre a menor e a maior resposta."],
-  ["Coeficiente de variação", "A variação em relação à média, em porcentagem."],
+const CONSTRUCT_GROUPS = [
+  {
+    title: "As três bases",
+    items: [
+      ["TK", "Conhecimento tecnológico", "Technological Knowledge"],
+      ["PK", "Conhecimento pedagógico", "Pedagogical Knowledge"],
+      ["CK", "Conhecimento do conteúdo", "Content Knowledge"],
+    ],
+  },
+  {
+    title: "Onde as bases se encontram",
+    items: [
+      ["TPK", "Conhecimento tecnológico pedagógico", "Technological Pedagogical Knowledge"],
+      ["TCK", "Conhecimento tecnológico do conteúdo", "Technological Content Knowledge"],
+      ["PCK", "Conhecimento pedagógico do conteúdo", "Pedagogical Content Knowledge"],
+    ],
+  },
+  {
+    title: "O centro",
+    items: [
+      [
+        "TPACK",
+        "Conhecimento tecnológico pedagógico do conteúdo",
+        "Technological Pedagogical Content Knowledge",
+      ],
+    ],
+  },
 ] as const;
 
-function TpackDiagram() {
-  return (
-    <svg
-      viewBox="0 0 400 330"
-      role="img"
-      aria-labelledby="diagrama-titulo"
-      className="mx-auto w-full max-w-md"
-    >
-      <title id="diagrama-titulo">
-        Diagrama com três círculos sobrepostos: conhecimento tecnológico, pedagógico e do conteúdo.
-        As sobreposições formam TPK, TCK, PCK e, no centro, o TPACK.
-      </title>
-      <circle
-        cx="200"
-        cy="118"
-        r="105"
-        className="fill-primary/10 stroke-primary"
-        strokeWidth="2"
-      />
-      <circle
-        cx="135"
-        cy="225"
-        r="105"
-        className="fill-chart-low/10 stroke-chart-low"
-        strokeWidth="2"
-      />
-      <circle cx="265" cy="225" r="105" className="fill-ink/5 stroke-ink" strokeWidth="2" />
-      <g className="fill-ink font-sans" textAnchor="middle" fontWeight="700">
-        <text x="200" y="62" fontSize="20">
-          TK
-        </text>
-        <text x="88" y="272" fontSize="20">
-          PK
-        </text>
-        <text x="312" y="272" fontSize="20">
-          CK
-        </text>
-        <text x="146" y="160" fontSize="15">
-          TPK
-        </text>
-        <text x="254" y="160" fontSize="15">
-          TCK
-        </text>
-        <text x="200" y="288" fontSize="15">
-          PCK
-        </text>
-        <text x="200" y="208" fontSize="17">
-          TPACK
-        </text>
-      </g>
-    </svg>
-  );
-}
+const QUESTIONNAIRE_FACTS = [
+  ["28", "afirmações, quatro para cada construto"],
+  ["1 a 5", "de 0,1 em 0,1, para mais detalhe"],
+  ["3", "questões complementares sobre tecnologias digitais"],
+  ["1", "espaço opcional para comentários"],
+] as const;
+
+// O mesmo exemplo do trabalho de conclusão de curso, calculado pelo próprio sistema.
+const EXAMPLE_ANSWERS = [3.0, 3.2];
+
+const METRIC_DETAILS: Record<string, { icon: LucideIcon; description: string }> = {
+  mean: { icon: Sigma, description: "O valor médio das respostas." },
+  standardDeviation: {
+    icon: Activity,
+    description: "O quanto as respostas variaram em torno da média.",
+  },
+  median: {
+    icon: SplitSquareVertical,
+    description: "A resposta do meio, quando todas são colocadas em ordem.",
+  },
+  mode: {
+    icon: ChartColumn,
+    description: "A resposta mais comum. Quando há empate, todas aparecem.",
+  },
+  range: { icon: MoveHorizontal, description: "A diferença entre a menor e a maior resposta." },
+  coefficientOfVariation: {
+    icon: Percent,
+    description: "A variação em relação à média, em porcentagem.",
+  },
+};
+
+const sectionTitle = "text-[clamp(1.75rem,3vw,2.25rem)] leading-tight";
 
 export default function GuidePage() {
+  const example = summarize(EXAMPLE_ANSWERS);
+  const readings = example ? interpret(example) : [];
+
   return (
     <>
-      <header className="bg-brand text-white">
-        <div className="mx-auto flex max-w-310 flex-wrap items-center justify-between gap-4 p-6">
-          <Logo />
-          <nav aria-label="Principal" className="flex flex-wrap items-center gap-2 font-medium">
-            <Link href="/" className="flex min-h-11 items-center px-3.5">
-              Início
-            </Link>
-            <Link href="/entrar" className={buttonVariants({ variant: "onBrand" })}>
-              Entrar
-            </Link>
-          </nav>
-        </div>
-        <div className="mx-auto max-w-310 px-6 pt-6 pb-14">
+      <section className="bg-brand text-white">
+        <div className="mx-auto max-w-310 px-6 pt-10 pb-12 md:pt-14">
+          <p className="text-brand-accent mb-4 font-semibold">Guia</p>
           <h1 className="max-w-3xl text-[clamp(2.5rem,5vw,4rem)] leading-[1.05]">
             O modelo TPACK e o questionário TPACK.xs
           </h1>
@@ -106,13 +107,27 @@ export default function GuidePage() {
             Um guia rápido para entender o que o questionário mede e como ler os resultados da sua
             escola.
           </p>
+          <nav aria-label="Nesta página" className="mt-9">
+            <ul className="flex flex-wrap gap-2">
+              {SECTIONS.map(([id, label]) => (
+                <li key={id}>
+                  <a
+                    href={`#${id}`}
+                    className="flex min-h-11 items-center rounded-full border border-white/25 px-4 text-sm font-medium hover:bg-white/10"
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
-      </header>
+      </section>
 
-      <main id="conteudo" className="mx-auto flex max-w-310 flex-col gap-16 px-6 py-16">
-        <section className="flex flex-wrap items-center gap-10">
+      <div className="mx-auto flex max-w-310 flex-col gap-20 px-6 py-16">
+        <section id="o-que-e" className="flex flex-wrap items-center gap-x-14 gap-y-10">
           <div className="min-w-0 flex-[1_1_420px]">
-            <h2 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight">O que é o TPACK</h2>
+            <h2 className={sectionTitle}>O que é o TPACK</h2>
             <p className="text-muted mt-4 leading-relaxed">
               O TPACK (Technological Pedagogical Content Knowledge) é um modelo teórico proposto por
               Mishra e Koehler (2006). Ele descreve o conhecimento que o professor precisa para
@@ -122,72 +137,162 @@ export default function GuidePage() {
             <p className="text-muted mt-4 leading-relaxed">
               Da combinação entre essas bases surgem mais quatro conhecimentos. O mais completo, no
               centro, é o próprio TPACK: usar a tecnologia de forma adequada para ensinar um
-              conteúdo específico.
+              conteúdo específico. O círculo tracejado lembra que tudo isso acontece dentro de um
+              contexto: a escola, a turma e os recursos disponíveis.
             </p>
           </div>
-          <div className="min-w-0 flex-[1_1_320px]">
-            <TpackDiagram />
-          </div>
+          <figure className="border-line bg-surface min-w-0 flex-[1_1_360px] rounded-[20px] border p-5 sm:p-7">
+            <Image
+              src={tpackFigure}
+              alt="Diagrama do modelo TPACK, em inglês: três círculos sobrepostos de conhecimento tecnológico (TK), pedagógico (PK) e do conteúdo (CK). As sobreposições formam TPK, TCK e PCK, e o centro é o TPACK. Um círculo tracejado em volta representa os contextos."
+              sizes="(min-width: 1024px) 560px, 100vw"
+              placeholder="blur"
+              className="mx-auto h-auto w-full max-w-130"
+            />
+            <figcaption className="text-muted mt-4 text-center text-sm leading-relaxed">
+              Modelo TPACK. Reproduzido com permissão do editor, © 2012 by{" "}
+              <a href="https://tpack.org" className="text-primary font-semibold underline">
+                tpack.org
+              </a>
+              .
+            </figcaption>
+          </figure>
         </section>
 
-        <section>
-          <h2 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight">Os sete construtos</h2>
-          <div className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-            {CONSTRUCTS.map(([key, name]) => (
-              <div key={key} className="border-ink border-t-2 pt-4">
-                <h3 className="text-lg font-semibold">
-                  {name} <span className="text-muted font-normal">({key})</span>
+        <section id="construtos">
+          <h2 className={sectionTitle}>Os sete construtos</h2>
+          <p className="text-muted mt-4 max-w-3xl leading-relaxed">
+            O questionário mede cada um deles separadamente. Os nomes em inglês são os da figura.
+          </p>
+          <div className="mt-10 flex flex-col gap-10">
+            {CONSTRUCT_GROUPS.map((group) => (
+              <div key={group.title}>
+                <h3 className="text-muted text-sm font-semibold tracking-wide uppercase">
+                  {group.title}
                 </h3>
-                <p className="text-muted mt-2 leading-relaxed">{CONSTRUCT_DESCRIPTIONS[key]}</p>
+                <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {group.items.map(([key, name, english]) => (
+                    <li
+                      key={key}
+                      className="border-line bg-surface flex flex-col gap-3 rounded-[18px] border p-6"
+                    >
+                      <span className="bg-primary-soft text-primary self-start rounded-full px-3 py-1 text-sm font-bold">
+                        {key}
+                      </span>
+                      <div>
+                        <p className="text-lg leading-snug font-semibold">{name}</p>
+                        <p className="text-muted mt-0.5 text-sm italic" lang="en">
+                          {english}
+                        </p>
+                      </div>
+                      <p className="text-muted leading-relaxed">{CONSTRUCT_DESCRIPTIONS[key]}</p>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="border-line bg-surface flex flex-wrap gap-10 rounded-[20px] border p-6 md:p-10">
-          <h2 className="flex-[1_1_260px] text-[clamp(1.75rem,3vw,2.25rem)] leading-tight">
-            O questionário TPACK.xs
-          </h2>
-          <div className="text-muted flex flex-[2_1_480px] flex-col gap-4 leading-relaxed">
-            <p>
-              O TPACK.xs é uma versão curta de questionário sobre o modelo, desenvolvida e validada
-              por Schmid, Brianza e Petko (2020). São 28 afirmações, quatro para cada construto, em
-              que o professor indica o quanto concorda, numa escala de 1 a 5.
-            </p>
-            <p>
-              Neste sistema, a escala aceita valores com intervalo de 0,1, para dar mais detalhe às
-              respostas. Também há três questões complementares sobre o uso de tecnologias digitais
-              e um espaço opcional para comentários.
-            </p>
-            <p>
-              As respostas são uma autoavaliação: mostram como os professores percebem os próprios
-              conhecimentos, e não uma medida externa de desempenho.
-            </p>
+        <section
+          id="questionario"
+          className="border-line bg-surface rounded-[20px] border p-6 md:p-10"
+        >
+          <div className="flex flex-wrap gap-x-10 gap-y-6">
+            <h2 className={`flex-[1_1_260px] ${sectionTitle}`}>O questionário TPACK.xs</h2>
+            <div className="text-muted flex flex-[2_1_480px] flex-col gap-4 leading-relaxed">
+              <p>
+                O TPACK.xs é uma versão curta de questionário sobre o modelo, desenvolvida e
+                validada por Schmid, Brianza e Petko (2020). Em cada afirmação, o professor indica o
+                quanto concorda.
+              </p>
+              <p>
+                As respostas são uma autoavaliação: mostram como os professores percebem os próprios
+                conhecimentos, e não uma medida externa de desempenho.
+              </p>
+            </div>
           </div>
+          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {QUESTIONNAIRE_FACTS.map(([value, label]) => (
+              <li key={label} className="bg-page flex flex-col gap-1 rounded-2xl p-5">
+                <span className="font-display text-primary text-3xl font-bold">{value}</span>
+                <span className="text-muted leading-snug">{label}</span>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <section>
-          <h2 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight">
-            Como ler os resultados
-          </h2>
+        <section id="metricas">
+          <h2 className={sectionTitle}>As métricas de cada questão</h2>
           <p className="text-muted mt-4 max-w-3xl leading-relaxed">
             Para cada questão, o relatório calcula seis métricas e explica cada uma. A nota de um
             construto é a média das quatro questões dele, calculada para cada professor.
           </p>
-          <dl className="mt-8 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-            {METRICS.map(([name, description]) => (
-              <div key={name}>
-                <dt className="font-semibold">{name}</dt>
-                <dd className="text-muted mt-1 leading-relaxed">{description}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-muted mt-8 max-w-3xl leading-relaxed">
-            As interpretações e sugestões seguem regras definidas no trabalho de conclusão de curso
-            que deu origem ao sistema. Por exemplo, médias abaixo de 3,5 indicam pouca confiança do
-            grupo. Elas ajudam a orientar a conversa com a equipe, mas não substituem a análise de
-            quem conhece a escola.
+          <p className="bg-primary-soft text-ink mt-6 inline-block rounded-full px-4 py-2 text-sm">
+            <span className="font-semibold">Exemplo:</span> duas respostas,{" "}
+            <span className="font-semibold tabular-nums">3,0</span> e{" "}
+            <span className="font-semibold tabular-nums">3,2</span>
           </p>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {readings.map((reading) => {
+              const { icon: Icon, description } = METRIC_DETAILS[reading.key] ?? {
+                icon: Sigma,
+                description: reading.definition,
+              };
+              return (
+                <li
+                  key={reading.key}
+                  className="border-line bg-surface flex flex-col gap-4 rounded-[18px] border p-6"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="bg-primary-soft text-primary flex size-11 shrink-0 items-center justify-center rounded-full">
+                      <Icon aria-hidden="true" className="size-5" />
+                    </span>
+                    <p className="text-right">
+                      <span className="font-display block text-[28px] leading-none font-bold tabular-nums">
+                        {reading.value}
+                      </span>
+                      <span className="text-muted text-xs">no exemplo</span>
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold">{reading.name}</h3>
+                    <p className="text-muted mt-1.5 leading-relaxed">{description}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section id="alertas">
+          <h2 className={sectionTitle}>Quando o relatório chama atenção</h2>
+          <p className="text-muted mt-4 max-w-3xl leading-relaxed">
+            Cada métrica é comparada com um limite definido no trabalho de conclusão de curso que
+            deu origem ao sistema. Quando passa do limite, o relatório mostra a leitura e a sugestão
+            abaixo. Elas orientam a conversa com a equipe, mas não substituem a análise de quem
+            conhece a escola.
+          </p>
+          <ul className="mt-8 grid gap-4 md:grid-cols-2">
+            {Object.entries(METRIC_TEXTS).map(([key, metric]) => (
+              <li
+                key={key}
+                className="border-line bg-surface flex flex-col gap-3 rounded-[18px] border p-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-lg font-semibold">{metric.name}</h3>
+                  <span className="bg-warning-soft text-warning inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold">
+                    <AlertTriangle aria-hidden="true" className="size-4" />
+                    {metric.attention}
+                  </span>
+                </div>
+                <p className="leading-relaxed">{metric.high[0]}</p>
+                <p className="text-muted leading-relaxed">
+                  <span className="text-ink font-semibold">Sugestão:</span> {metric.high[1]}
+                </p>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="text-muted text-sm">
@@ -205,9 +310,12 @@ export default function GuidePage() {
               structure of an integrative and a transformative model. Computers &amp; Education, v.
               157, 2020.
             </li>
+            <li>
+              Figura do modelo TPACK: reproduzida com permissão do editor, © 2012 by tpack.org.
+            </li>
           </ul>
         </section>
-      </main>
+      </div>
     </>
   );
 }

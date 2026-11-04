@@ -40,6 +40,18 @@
     color-scheme: light;
   }
 
+  /* Rolagem suave nos links internos, para quem não pediu menos movimento ao sistema. */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  /* Seções com âncora param abaixo do cabeçalho fixo. */
+  section[id] {
+    scroll-margin-top: 6rem;
+  }
+
   body {
     @apply bg-page text-ink font-sans antialiased;
   }

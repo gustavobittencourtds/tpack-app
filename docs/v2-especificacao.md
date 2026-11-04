@@ -40,6 +40,8 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - O cadastro é aberto, cria a escola e o gestor e fica pendente de aprovação manual.
 - O administrador da plataforma recebe um e-mail a cada solicitação e aprova ou recusa em uma tela restrita. O gestor é avisado do resultado.
 - Enquanto a conta estiver pendente ou recusada, o gestor não acessa o sistema.
+- O administrador também pode aplicar o questionário: cria a própria escola na tela de administração, já aprovada, e alterna entre as duas áreas pelo menu. Ele nunca vê os dados de outras escolas.
+- Em "Minha conta", cada pessoa vê o e-mail e altera o nome, o nome da escola (gestores) e a senha.
 - Cada escola tem um gestor na v1. O banco já permite vários gestores no futuro.
 - O login usa e-mail e senha, com recuperação e alteração de senha. O avaliador do artigo apontou a falta da alteração.
 - A sessão dura 7 dias e pode ser revogada no servidor.

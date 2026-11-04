@@ -19,7 +19,7 @@ test("a página pública apresenta o sistema e é acessível", async ({ page }) 
   await expect(page.getByText("Questionário TPACK.xs para escolas")).toBeVisible();
   await expectNoAccessibilityViolations(page);
 
-  await page.getByRole("link", { name: "Solicitar acesso" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Solicitar acesso" }).click();
   await expect(page).toHaveURL(/\/cadastro$/);
 });
 

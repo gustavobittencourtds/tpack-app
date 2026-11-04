@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { idleState, validationErrorState, type ActionState } from "@/lib/action-state";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { retryFailedPlatformEmails } from "@/modules/email/service";
-import { registerSchoolSchema, schoolIdSchema } from "./schemas";
-import { approveSchool, registerSchool, rejectSchool } from "./service";
+import { registerSchoolSchema, schoolIdSchema, schoolNameSchema } from "./schemas";
+import { approveSchool, createAdminSchool, registerSchool, rejectSchool } from "./service";
 
 const REGISTER_RULE = { max: 5, windowSeconds: 60 * 60 };
 const GENERIC_ERROR = "Não foi possível concluir agora. Tente novamente.";
@@ -73,6 +74,30 @@ export async function rejectSchoolAction(
   formData: FormData,
 ): Promise<ActionState> {
   return reviewAction(formData, rejectSchool, "Solicitação recusada. O gestor será avisado.");
+}
+
+export async function createAdminSchoolAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const admin = await requirePlatformAdmin();
+
+  const schoolName = schoolNameSchema.safeParse(formData.get("schoolName"));
+  if (!schoolName.success) {
+    const message = schoolName.error.issues[0]?.message ?? GENERIC_ERROR;
+    return { status: "error", message, fieldErrors: { schoolName: message } };
+  }
+
+  try {
+    await createAdminSchool(admin.userId, schoolName.data);
+  } catch (error) {
+    if (error instanceof AppError) return { status: "error", message: error.message };
+    console.error("Falha ao criar a escola do administrador");
+    return { status: "error", message: GENERIC_ERROR };
+  }
+
+  revalidatePath("/", "layout");
+  redirect("/painel");
 }
 
 export async function retryEmailsAction(): Promise<ActionState> {

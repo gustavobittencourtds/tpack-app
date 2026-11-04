@@ -21,6 +21,24 @@ export async function getUserAccess(userId: string): Promise<UserAccess> {
   };
 }
 
+export async function getProfile(userId: string) {
+  return db.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { name: true, email: true, createdAt: true },
+  });
+}
+
+export async function updateUserName(userId: string, name: string) {
+  await db.user.update({ where: { id: userId }, data: { name } });
+}
+
+/** A primeira tela de quem entrou. O administrador com escola própria começa pela escola. */
+export function getHomePath(access: UserAccess) {
+  if (access.school?.status === "APPROVED") return "/painel";
+  if (access.isPlatformAdmin) return "/admin";
+  return "/aguardando-aprovacao";
+}
+
 /**
  * Torna a conta administradora da plataforma, criando-a se preciso. A senha de uma conta nova é
  * definida pelo próprio dono em "Esqueci a senha", então nenhuma senha passa pelo comando.

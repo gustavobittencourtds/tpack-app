@@ -3,6 +3,7 @@ import { Alert } from "@/components/ui/alert";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { formatDateTime } from "@/lib/format";
 import { countFailedPlatformEmails } from "@/modules/email/service";
+import { AdminSchoolForm } from "@/modules/schools/admin-school-form";
 import { RetryEmailsButton, ReviewActions } from "@/modules/schools/review-actions";
 import { listSchoolsForReview } from "@/modules/schools/service";
 
@@ -14,7 +15,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export default async function AdminPage() {
-  await requirePlatformAdmin();
+  const admin = await requirePlatformAdmin();
 
   const [{ pending, reviewed }, failedEmails] = await Promise.all([
     listSchoolsForReview(),
@@ -24,6 +25,21 @@ export default async function AdminPage() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-[44px] leading-[1.05]">Administração</h1>
+
+      {!admin.school && (
+        <section className="border-line bg-surface flex flex-wrap gap-x-10 gap-y-5 rounded-[18px] border p-4 sm:p-6">
+          <div className="min-w-0 flex-[1_1_280px]">
+            <h2 className="text-2xl">Aplicar o questionário</h2>
+            <p className="text-muted mt-2 leading-relaxed">
+              Para cadastrar professores e enviar rodadas com esta conta, crie a sua escola. Ela já
+              começa aprovada, e você continua administrando a plataforma.
+            </p>
+          </div>
+          <div className="min-w-0 flex-[1_1_320px]">
+            <AdminSchoolForm />
+          </div>
+        </section>
+      )}
 
       {failedEmails > 0 && (
         <Alert variant="warning" className="flex flex-col items-start gap-3">
