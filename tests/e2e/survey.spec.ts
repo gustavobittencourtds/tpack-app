@@ -108,7 +108,14 @@ test("o slider começa sem valor, e tocar na barra define e salva", async ({ pag
   const [first, second] = context.scaleQuestions;
   const slider = page.getByRole("slider", { name: String(first?.text) });
   await expect(slider).toHaveAttribute("aria-valuetext", "Sem resposta");
-  await expect(page.getByRole("button", { name: "Aumentar 0,1" }).first()).toBeDisabled();
+  // Sem resposta, a tela explica o que fazer, e não há botão que não responda.
+  await expect(
+    page
+      .getByText(/(Toque|Clique) na barra ou em um número/)
+      .locator("visible=true")
+      .first(),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Aumentar 0,1" })).toHaveCount(0);
   await expect(page.getByText("Faltam 4 respostas nesta seção")).toBeVisible();
   expect(await savedValue(context.invitation.id, String(first?.id))).toBeNull();
 
@@ -136,6 +143,29 @@ test("os botões ajustam de 0,1 em 0,1", async ({ page }) => {
 
   await expect(slider).toHaveAttribute("aria-valuetext", "3,1");
   await expect.poll(() => savedValue(context.invitation.id, String(first?.id))).toBe("3.1");
+});
+
+test("tocar num número marca o inteiro, e os décimos se ajustam depois", async ({ page }) => {
+  const context = await setup(page);
+  await acceptConsent(page);
+  const first = context.scaleQuestions[0];
+  const slider = page.getByRole("slider", { name: String(first?.text) });
+  const question = page.getByTestId(`escala-${first?.id}`).locator("..");
+
+  await question.getByRole("button", { name: "Marcar 4,0" }).click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "4,0");
+  await expect(question.getByRole("button", { name: "Marcar 4,0" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await question.getByRole("button", { name: "Diminuir 0,1" }).click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "3,9");
+  await expect(question.getByRole("button", { name: "Marcar 4,0" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect.poll(() => savedValue(context.invitation.id, String(first?.id))).toBe("3.9");
 });
 
 test("rolar a página passando pela barra não grava resposta", async ({ page }) => {

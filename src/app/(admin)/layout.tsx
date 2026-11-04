@@ -8,7 +8,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const hasSchool = admin.school?.status === "APPROVED";
 
   const nav: NavItem[] = [
-    { href: "/admin", label: "Solicitações", icon: "admin", exact: true },
+    { href: "/admin", label: "Administração", icon: "admin", exact: true },
     ...(hasSchool
       ? [
           { href: "/painel", label: "Minha escola", icon: "school" } satisfies NavItem,

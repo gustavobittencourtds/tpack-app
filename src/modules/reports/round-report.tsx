@@ -193,8 +193,8 @@ export function RoundReportView({ report }: { report: RoundReport }) {
                   Dimensões do TPACK
                 </h3>
                 <p className="text-muted mt-1 text-sm">
-                  Nota média de cada construto, na escala de 1 a 5. A linha marca 3,5, e as médias
-                  abaixo dela aparecem em laranja.
+                  Nota média de cada construto, na escala de 1 a 5. Médias abaixo de 3,5 aparecem em
+                  laranja.
                 </p>
                 <ul className="mt-5 flex flex-col gap-4">
                   {constructs.map((section) => (

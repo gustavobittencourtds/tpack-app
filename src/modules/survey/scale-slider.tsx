@@ -1,9 +1,12 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Pointer } from "lucide-react";
 import { useRef, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { formatScale, ratioFromValue, stepValue, valueFromRatio } from "./scale";
+
+const SCALE_POINTS = [1, 2, 3, 4, 5];
 
 interface ScaleSliderProps {
   id: string;
@@ -67,7 +70,7 @@ export function ScaleSlider({ id, label, value, onChange }: ScaleSliderProps) {
   const percent = value === undefined ? 0 : ratioFromValue(value) * 100;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-1">
       <div
         data-testid={`escala-${id}`}
         className="has-focus-visible:outline-primary relative h-11 cursor-pointer touch-pan-y px-3.5 select-none has-focus-visible:rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
@@ -78,6 +81,15 @@ export function ScaleSlider({ id, label, value, onChange }: ScaleSliderProps) {
       >
         <div ref={trackRef} className="relative top-1/2 h-3 -translate-y-1/2">
           <div className="bg-track absolute inset-0 rounded-md" />
+          {/* Pontos nos inteiros, para a barra vazia já mostrar onde fica cada número. */}
+          {SCALE_POINTS.map((point) => (
+            <span
+              key={point}
+              aria-hidden="true"
+              className="bg-line-strong absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+              style={{ left: `${ratioFromValue(String(point)) * 100}%` }}
+            />
+          ))}
           {value !== undefined && (
             <>
               <div
@@ -104,40 +116,66 @@ export function ScaleSlider({ id, label, value, onChange }: ScaleSliderProps) {
           className="pointer-events-none absolute inset-0 size-full opacity-0"
         />
       </div>
-      <div
-        aria-hidden="true"
-        className="text-muted flex justify-between px-2.5 text-sm tabular-nums"
-      >
-        {[1, 2, 3, 4, 5].map((tick) => (
-          <span key={tick}>{tick}</span>
-        ))}
+      {/* Atalhos para os inteiros. Ficam fora do Tab, que já passa pela barra e pelos botões. */}
+      <div className="relative mx-3.5 h-11">
+        {SCALE_POINTS.map((point) => {
+          const pointValue = point.toFixed(1);
+          const isSelected = value === pointValue;
+          return (
+            <button
+              key={point}
+              type="button"
+              tabIndex={-1}
+              aria-label={`Marcar ${formatScale(pointValue)}`}
+              aria-pressed={isSelected}
+              onClick={() => onChange(pointValue)}
+              className={cn(
+                "absolute top-0.5 flex size-10 -translate-x-1/2 items-center justify-center rounded-full border font-semibold tabular-nums transition-colors",
+                isSelected
+                  ? "bg-primary border-primary text-on-primary"
+                  : "border-line-strong bg-surface text-ink hover:bg-primary-soft",
+              )}
+              style={{ left: `${ratioFromValue(pointValue) * 100}%` }}
+            >
+              {point}
+            </button>
+          );
+        })}
       </div>
-      <div className="flex items-center justify-center gap-4">
-        <Button
-          variant="outline"
-          aria-label="Diminuir 0,1"
-          disabled={value === undefined || value === "1.0"}
-          className="size-11 p-0"
-          onClick={() => value !== undefined && onChange(stepValue(value, -1))}
-        >
-          <Minus aria-hidden="true" />
-        </Button>
-        <output
-          htmlFor={id}
-          className="font-display w-20 text-center text-[32px] leading-none font-bold tabular-nums"
-        >
-          {value === undefined ? "–" : formatScale(value)}
-        </output>
-        <Button
-          variant="outline"
-          aria-label="Aumentar 0,1"
-          disabled={value === undefined || value === "5.0"}
-          className="size-11 p-0"
-          onClick={() => value !== undefined && onChange(stepValue(value, 1))}
-        >
-          <Plus aria-hidden="true" />
-        </Button>
-      </div>
+      {value === undefined ? (
+        <p className="text-muted flex min-h-15 items-center justify-center gap-2 text-sm">
+          <Pointer aria-hidden="true" className="size-4 shrink-0" />
+          <span className="sm:hidden">Toque na barra ou em um número</span>
+          <span className="hidden sm:inline">Clique na barra ou em um número para responder</span>
+        </p>
+      ) : (
+        <div className="flex min-h-15 items-center justify-center gap-4">
+          <Button
+            variant="outline"
+            aria-label="Diminuir 0,1"
+            disabled={value === "1.0"}
+            className="size-11 p-0"
+            onClick={() => onChange(stepValue(value, -1))}
+          >
+            <Minus aria-hidden="true" />
+          </Button>
+          <output
+            htmlFor={id}
+            className="font-display w-20 text-center text-[32px] leading-none font-bold tabular-nums"
+          >
+            {formatScale(value)}
+          </output>
+          <Button
+            variant="outline"
+            aria-label="Aumentar 0,1"
+            disabled={value === "5.0"}
+            className="size-11 p-0"
+            onClick={() => onChange(stepValue(value, 1))}
+          >
+            <Plus aria-hidden="true" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -100,7 +100,7 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - Os CSV exportados neutralizam células iniciadas por `=`, `+`, `-` ou `@`, porque nomes vindos de importação podem virar fórmulas ao abrir a planilha.
 - Os CSV usam ponto e vírgula, vírgula decimal e BOM, o formato que o Excel em português abre direto.
 - No relatório da rodada, os comentários aparecem sem o nome do professor. O nome fica na página dele.
-- As barras usam verde `#14632F` e laranja `#C96F1A`, par validado para os três tipos de daltonismo. A cor nunca aparece sozinha: o valor fica escrito, a linha de 3,5 aparece em todas as barras e as médias abaixo dela ganham o rótulo "Abaixo de 3,5".
+- As barras usam verde `#14632F` e laranja `#C96F1A`, par validado para os três tipos de daltonismo. A cor nunca aparece sozinha: o valor fica escrito e as médias abaixo de 3,5 ganham o rótulo "Abaixo de 3,5". As barras não têm linha de referência.
 
 ### Guia e telas gerais
 
