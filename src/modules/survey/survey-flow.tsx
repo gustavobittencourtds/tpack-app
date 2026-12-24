@@ -88,6 +88,7 @@ export function SurveyFlow({
   const [error, setError] = useState<string | null>(null);
   // Depois de uma tentativa de avançar, as questões sem resposta ficam destacadas.
   const [showMissing, setShowMissing] = useState(false);
+  const [showMissingAlert, setShowMissingAlert] = useState(false);
   const [isPending, startTransition] = useTransition();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isFirstRender = useRef(true);
@@ -108,7 +109,8 @@ export function SurveyFlow({
       isFirstRender.current = false;
       return;
     }
-    window.scrollTo(0, 0);
+    // Sem "instant", valeria a rolagem suave do CSS, que outra rolagem pode interromper no meio.
+    window.scrollTo({ top: 0, behavior: "instant" });
     headingRef.current?.focus();
   }, [step, isDone, hasConsent]);
 
@@ -116,6 +118,8 @@ export function SurveyFlow({
   // scroll-margin ao focar, então o ajuste é feito aqui.
   function keepFocusVisible(event: FocusEvent<HTMLElement>) {
     const { target } = event;
+    // O rodapé está sempre visível. Rolar por causa dele tiraria a nova seção do topo.
+    if (footerRef.current?.contains(target)) return;
     // No próximo quadro, porque o Safari rola até o campo depois de disparar o evento de foco.
     requestAnimationFrame(() => {
       const footerTop = footerRef.current?.getBoundingClientRect().top;
@@ -128,6 +132,7 @@ export function SurveyFlow({
 
   function handleAnswer(questionId: string, value: string) {
     setError(null);
+    setShowMissingAlert(false);
     setAnswers((current) => ({ ...current, [questionId]: value }));
     saver.schedule(questionId, value);
   }
@@ -135,6 +140,7 @@ export function SurveyFlow({
   function goTo(target: number) {
     setError(null);
     setShowMissing(false);
+    setShowMissingAlert(false);
     startTransition(async () => {
       if (await saver.flush()) setStep(target);
       else setError("Não foi possível salvar as respostas. Verifique a conexão e tente de novo.");
@@ -144,11 +150,7 @@ export function SurveyFlow({
   function handleNext() {
     if (missing.length > 0) {
       setShowMissing(true);
-      setError(
-        missing.length === 1
-          ? "Falta responder 1 questão desta seção. Ela está destacada abaixo."
-          : `Faltam responder ${missing.length} questões desta seção. Elas estão destacadas abaixo.`,
-      );
+      setShowMissingAlert(true);
       document.getElementById(String(missing[0]?.id))?.focus({ preventScroll: true });
       document
         .getElementById(String(missing[0]?.id))
@@ -306,10 +308,11 @@ export function SurveyFlow({
                 key={item.id}
                 className="border-line bg-surface rounded-2xl border p-4 sm:p-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xl">{item.title}</h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="min-w-0 text-xl">{item.title}</h2>
                   <Button
-                    variant="ghost"
+                    variant="outline"
+                    className="shrink-0"
                     aria-label={`Alterar ${item.title}`}
                     onClick={() => {
                       setIsReturningToReview(true);
@@ -368,11 +371,6 @@ export function SurveyFlow({
               >
                 {question.type === "SCALE" ? (
                   <>
-                    {isMissing && (
-                      <p className="text-danger mb-2 text-sm font-semibold">
-                        Falta responder esta questão
-                      </p>
-                    )}
                     <p
                       id={`${question.id}-texto`}
                       className="mb-3 text-[17px] leading-snug font-medium"
@@ -384,6 +382,7 @@ export function SurveyFlow({
                       id={question.id}
                       label={question.text}
                       value={answers[question.id]}
+                      isMissing={isMissing}
                       onChange={(value) => handleAnswer(question.id, value)}
                     />
                   </>
@@ -410,13 +409,20 @@ export function SurveyFlow({
 
       <footer ref={footerRef} className="border-line bg-surface sticky bottom-0 border-t px-4 py-3">
         <div className="mx-auto max-w-2xl">
-          {!isReview && section && missing.length > 0 && (
-            <p className="text-muted mb-2 text-center text-sm">
-              {missing.length === 1
-                ? "Falta 1 resposta nesta seção"
-                : `Faltam ${missing.length} respostas nesta seção`}
-            </p>
-          )}
+          {/* O aviso fica no rodapé para nada mudar de lugar no conteúdo quando ele some. */}
+          {missing.length > 0 &&
+            (showMissingAlert ? (
+              <p role="alert" className="text-danger mb-2 text-center text-sm font-semibold">
+                Falta responder {missing.length} {missing.length === 1 ? "questão" : "questões"}{" "}
+                desta seção
+              </p>
+            ) : (
+              <p className="text-muted mb-2 text-center text-sm">
+                {missing.length === 1
+                  ? "Falta 1 resposta nesta seção"
+                  : `Faltam ${missing.length} respostas nesta seção`}
+              </p>
+            ))}
           <div className="flex gap-2">
             <Button
               variant="outline"

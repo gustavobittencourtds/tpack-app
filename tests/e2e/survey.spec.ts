@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createInvitationToken } from "@/modules/invitations/token";
 import { readEmails } from "../support/emails";
 import { createOpenInvitation, testDb } from "../support/factories";
@@ -71,6 +71,32 @@ async function touchScale(page: Page, questionId: string, ratio: number) {
   }).toPass();
 }
 
+/** Aperta o botão como no aparelho: no Android, tocar também dá foco ao botão. */
+async function press(page: Page, name: string) {
+  const button = page.getByRole("button", { name, exact: true });
+  if (test.info().project.use.hasTouch) await button.tap();
+  else await button.click();
+}
+
+/** Espera a rolagem terminar e devolve a posição do elemento na tela. */
+async function settledTop(locator: Locator) {
+  let previous = Number.NaN;
+  await expect
+    .poll(
+      async () => {
+        const top = await locator.evaluate((element) =>
+          Math.round(element.getBoundingClientRect().top),
+        );
+        const isSettled = top === previous;
+        previous = top;
+        return isSettled;
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+  return previous;
+}
+
 async function savedValue(invitationId: string, questionId: string) {
   const answer = await testDb.answer.findFirst({
     where: { questionId, submission: { invitationId } },
@@ -115,6 +141,7 @@ test("o slider começa sem valor, e tocar na barra define e salva", async ({ pag
       .locator("visible=true")
       .first(),
   ).toBeVisible();
+  await expect(page.getByText("Depois, ajuste de 0,1 em 0,1 com − e +").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Aumentar 0,1" })).toHaveCount(0);
   await expect(page.getByText("Faltam 4 respostas nesta seção")).toBeVisible();
   expect(await savedValue(context.invitation.id, String(first?.id))).toBeNull();
@@ -236,9 +263,54 @@ test("não avança com questões sem resposta", async ({ page }) => {
 
   await page.getByRole("button", { name: "Avançar" }).click();
 
-  await expect(page.getByText("Faltam responder 4 questões desta seção.")).toBeVisible();
+  await expect(page.getByText("Falta responder 4 questões desta seção")).toBeVisible();
   await expect(page.getByText("Falta responder esta questão")).toHaveCount(4);
   await expect(page.getByText("Seção 1 de 9")).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+});
+
+test("responder depois do aviso não move a tela sob o dedo", async ({ page }) => {
+  const context = await setup(page);
+  await acceptConsent(page);
+  const [first, second] = context.scaleQuestions;
+  const firstScale = page.getByTestId(`escala-${first?.id}`);
+  const secondScale = page.getByTestId(`escala-${second?.id}`);
+
+  await press(page, "Avançar");
+  await expect(page.getByText("Falta responder esta questão")).toHaveCount(4);
+  await expect(firstScale).toBeInViewport({ ratio: 1 });
+  const firstTop = await settledTop(firstScale);
+  const secondTop = await settledTop(secondScale);
+
+  await page.getByRole("button", { name: "Marcar 4,0" }).first().click();
+
+  await expect(page.getByText("Falta responder esta questão")).toHaveCount(3);
+  await expect(page.getByText("Faltam 3 respostas nesta seção")).toBeVisible();
+  expect(await settledTop(firstScale)).toBe(firstTop);
+  expect(await settledTop(secondScale)).toBe(secondTop);
+});
+
+test("cada seção abre no topo, ao avançar e ao voltar", async ({ page }) => {
+  const context = await createOpenInvitation();
+  await seedDraft(context, "3.7", 8);
+  await page.goto(`/q/${createInvitationToken(context.invitation.id, 1)}`);
+  await expect(page.getByText("Seção 3 de 9")).toBeVisible();
+
+  for (const [button, section] of [
+    ["Voltar", 2],
+    ["Voltar", 1],
+    ["Avançar", 2],
+    ["Avançar", 3],
+  ] as const) {
+    await page.evaluate(() =>
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
+    );
+    await press(page, button);
+
+    await expect(page.getByText(`Seção ${section} de 9`)).toBeVisible();
+    await settledTop(page.getByRole("heading", { level: 1 }));
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
 });
 
 test("retoma de onde parou, inclusive em outro aparelho", async ({ page, browser }) => {

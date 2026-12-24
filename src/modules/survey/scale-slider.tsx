@@ -12,6 +12,8 @@ interface ScaleSliderProps {
   id: string;
   label: string;
   value: string | undefined;
+  /** A pessoa tentou avançar sem responder. */
+  isMissing?: boolean;
   onChange: (value: string) => void;
 }
 
@@ -22,7 +24,7 @@ const DRAG_THRESHOLD_PX = 6;
  * um marcador invisível não pode ser arrastado. Ele continua na tela, transparente, para teclado
  * e leitores de tela, enquanto os gestos são tratados aqui.
  */
-export function ScaleSlider({ id, label, value, onChange }: ScaleSliderProps) {
+export function ScaleSlider({ id, label, value, isMissing, onChange }: ScaleSliderProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ startX: number; isDragging: boolean } | null>(null);
 
@@ -143,11 +145,16 @@ export function ScaleSlider({ id, label, value, onChange }: ScaleSliderProps) {
         })}
       </div>
       {value === undefined ? (
-        <p className="text-muted flex min-h-15 items-center justify-center gap-2 text-sm">
+        // Mesma altura dos botões de ajuste, para a tela não se mover quando a resposta chega.
+        <div className="text-muted flex min-h-15 items-center justify-center gap-2 text-sm">
           <Pointer aria-hidden="true" className="size-4 shrink-0" />
-          <span className="sm:hidden">Toque na barra ou em um número</span>
-          <span className="hidden sm:inline">Clique na barra ou em um número para responder</span>
-        </p>
+          <div>
+            {isMissing && <p className="text-danger font-semibold">Falta responder esta questão</p>}
+            <p className="sm:hidden">Toque na barra ou em um número</p>
+            <p className="hidden sm:block">Clique na barra ou em um número para responder</p>
+            {!isMissing && <p>Depois, ajuste de 0,1 em 0,1 com − e +</p>}
+          </div>
+        </div>
       ) : (
         <div className="flex min-h-15 items-center justify-center gap-4">
           <Button
