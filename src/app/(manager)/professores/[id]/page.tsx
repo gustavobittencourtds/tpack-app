@@ -103,7 +103,8 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
           </Link>
           {hasAnswers && (
             <>
-              {/* Arquivos gerados no servidor: o Link do Next tentaria tratá-los como páginas. */}
+              {/* Arquivos gerados no servidor: o Link do Next tentaria tratá-los como páginas. No CSV, o
+                  download é explícito porque o WebKit no Linux não o iniciava só pelo cabeçalho. */}
               <a
                 href={`/professores/${teacher.id}/exportar/respostas.pdf`}
                 className={buttonVariants({ variant: "outline" })}
@@ -112,6 +113,7 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
               </a>
               <a
                 href={`/professores/${teacher.id}/exportar/respostas.csv`}
+                download
                 className={buttonVariants({ variant: "outline" })}
               >
                 Exportar CSV

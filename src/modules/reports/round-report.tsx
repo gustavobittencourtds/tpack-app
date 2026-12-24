@@ -97,7 +97,8 @@ export function RoundReportView({ report }: { report: RoundReport }) {
         <h2 className="text-[28px] leading-tight">Resultados</h2>
         {report.answered > 0 && (
           <div className="flex flex-wrap gap-2">
-            {/* Arquivos gerados no servidor: o Link do Next tentaria tratá-los como páginas. */}
+            {/* Arquivos gerados no servidor: o Link do Next tentaria tratá-los como páginas. No CSV, o
+                download é explícito porque o WebKit no Linux não o iniciava só pelo cabeçalho. */}
             <a
               href={exportHref("relatorio.pdf")}
               className={buttonVariants({ variant: "outline" })}
@@ -106,12 +107,14 @@ export function RoundReportView({ report }: { report: RoundReport }) {
             </a>
             <a
               href={exportHref("estatisticas.csv")}
+              download
               className={buttonVariants({ variant: "outline" })}
             >
               CSV de estatísticas
             </a>
             <a
               href={`/rodadas/${report.id}/exportar/respostas.csv`}
+              download
               className={buttonVariants({ variant: "outline" })}
             >
               CSV de respostas
