@@ -108,13 +108,11 @@ test("fluxo completo: cadastro, aprovação, professores, rodada, resposta e rel
   await teacher.reload();
   await expect(teacher.getByText("Seção 1 de 9")).toBeVisible();
   const scale = teacher.getByTestId(`escala-${questions[0]?.id}`);
-  await scale.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  const box = await scale.boundingBox();
+  // Depois de recarregar, o navegador ainda rola de volta ao topo. tap() e click() esperam a barra
+  // parar, e um toque em coordenadas medidas antes disso cairia fora dela.
   const hasTouch = await teacher.evaluate(() => navigator.maxTouchPoints > 0);
-  const x = Number(box?.x) + Number(box?.width) / 2;
-  const y = Number(box?.y) + Number(box?.height) / 2;
-  if (hasTouch) await teacher.touchscreen.tap(x, y);
-  else await teacher.mouse.click(x, y);
+  if (hasTouch) await scale.tap();
+  else await scale.click();
   await expect(teacher.getByText("Salvo automaticamente")).toBeVisible();
   await teacher.reload();
   await expect(teacher.getByRole("heading", { name: "Revise suas respostas" })).toBeVisible();
