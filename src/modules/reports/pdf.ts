@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import autoTable, { type CellHookData } from "jspdf-autotable";
+import { pdfText } from "./pdf-text";
 import { formatModes, formatNumber } from "./statistics";
 import type { RoundReport, TeacherHistory } from "./service";
 
@@ -32,7 +33,7 @@ function ensureSpace(doc: jsPDF, y: number, needed: number) {
 function heading(doc: jsPDF, text: string, y: number) {
   const top = ensureSpace(doc, y, 20);
   doc.setFont("helvetica", "bold").setFontSize(13).setTextColor(16, 35, 26);
-  doc.text(text, MARGIN, top);
+  doc.text(pdfText(text), MARGIN, top);
   return top + 3;
 }
 
@@ -40,7 +41,10 @@ function lines(doc: jsPDF, texts: string[], y: number, size = 10) {
   doc.setFont("helvetica", "normal").setFontSize(size).setTextColor(63, 82, 73);
   let top = y;
   for (const text of texts) {
-    const wrapped = doc.splitTextToSize(text, doc.internal.pageSize.getWidth() - MARGIN * 2);
+    const wrapped = doc.splitTextToSize(
+      pdfText(text),
+      doc.internal.pageSize.getWidth() - MARGIN * 2,
+    );
     top = ensureSpace(doc, top, wrapped.length * 5);
     doc.text(wrapped, MARGIN, top);
     top += wrapped.length * 5;
@@ -67,6 +71,9 @@ const tableStyles = {
   headStyles: { fillColor: BRAND, textColor: 255, fontStyle: "bold" as const },
   styles: { font: "helvetica", fontSize: 8.5, cellPadding: 2 },
   alternateRowStyles: { fillColor: [244, 247, 245] as [number, number, number] },
+  didParseCell: ({ cell }: CellHookData) => {
+    cell.text = cell.text.map(pdfText);
+  },
 };
 
 /** Segue o relatório em PDF do sistema aprovado (Figura A.13 do artigo), com o resumo da v2. */
@@ -74,7 +81,7 @@ export function roundReportPdf(report: RoundReport, filterLabel: string | null) 
   const doc = newDocument();
 
   doc.setFont("helvetica", "bold").setFontSize(18).setTextColor(16, 35, 26);
-  doc.text(`Relatório TPACK - ${report.label}`, MARGIN, 20);
+  doc.text(pdfText(`Relatório TPACK - ${report.label}`), MARGIN, 20);
 
   let y = lines(
     doc,
@@ -128,7 +135,7 @@ export function roundReportPdf(report: RoundReport, filterLabel: string | null) 
               formatNumber(statistics.mean),
               formatNumber(statistics.standardDeviation),
               formatNumber(statistics.median),
-              formatModes(statistics.modes),
+              formatModes(statistics),
               formatNumber(statistics.range),
               `${formatNumber(statistics.coefficientOfVariation)}%`,
             ]
@@ -157,7 +164,7 @@ export function teacherHistoryPdf(history: TeacherHistory) {
   const { teacher } = history;
 
   doc.setFont("helvetica", "bold").setFontSize(18).setTextColor(16, 35, 26);
-  doc.text(teacher.name, MARGIN, 20);
+  doc.text(pdfText(teacher.name), MARGIN, 20);
   let y = lines(
     doc,
     [teacher.email, [teacher.area, teacher.stage].filter(Boolean).join(" - ")].filter(Boolean),

@@ -8,6 +8,11 @@ export function effectiveRoundStatus(
   return round.status === "OPEN" && round.closesAt <= now ? "CLOSED" : round.status;
 }
 
+/** A mesma regra de effectiveRoundStatus, para consultas: aberta e dentro do prazo. */
+export function openRoundWhere(now = new Date()) {
+  return { status: "OPEN" as const, closesAt: { gt: now } };
+}
+
 export type ResponseStatus = "CANCELLED" | "NOT_STARTED" | "IN_PROGRESS" | "SUBMITTED" | "REOPENED";
 
 export function responseStatus(invitation: {

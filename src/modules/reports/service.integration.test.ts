@@ -128,6 +128,20 @@ describe("relatório da rodada", () => {
     expect(pk(report)?.construct?.mean).toBe(3);
   });
 
+  it("não arredonda a nota do professor antes de calcular o construto", async () => {
+    const { inst, school, round, invitations } = await setup(1);
+    const submission = await answer(inst, String(invitations[0]?.id), 3.5);
+    await testDb.answer.updateMany({
+      where: { submissionId: submission.id, questionId: inst.sections[0]?.questions[0]?.id },
+      data: { scaleValue: "3.4" },
+    });
+
+    const report = await getRoundReport(school.id, round.id);
+
+    // (3,4 + 3,5 + 3,5 + 3,5) / 4 fica abaixo do limite de 3,5.
+    expect(pk(report)?.construct).toMatchObject({ mean: 3.475, standardDeviation: 0 });
+  });
+
   it("separa TDIC dos construtos e lista os comentários", async () => {
     const { inst, school, round, invitations } = await setup(1);
     await answer(
@@ -276,18 +290,29 @@ describe("exportações", () => {
     expect(row).toContain("'@comentário");
   });
 
-  it("gera os PDFs da rodada e do professor", async () => {
+  it("gera os PDFs da rodada e do professor, legíveis mesmo com emoji no comentário", async () => {
     const { inst, school, round, invitations, teachers } = await setup(1);
     await answer(inst, String(invitations[0]?.id), 3.7, "SUBMITTED", "Comentário");
     const report = await getRoundReport(school.id, round.id);
     const history = await getTeacherHistory(school.id, String(teachers[0]?.id));
 
-    const roundPdf = Buffer.from(roundReportPdf(report as NonNullable<typeof report>, null));
-    const teacherPdf = Buffer.from(teacherHistoryPdf(history as NonNullable<typeof history>));
+    if (!report || !history) throw new Error("Sem relatório");
+    // O emoji entra só aqui, porque o banco embutido no Windows não o aceita.
+    report.comments = ["Gostei → muito 👏"];
+    history.teacher.name = "Ana ⭐ Lima";
+    const closing = history.rounds[0]?.current?.sections.at(-1);
+    if (closing?.answers[0]) closing.answers[0].value = "Gostei → muito 👏";
+
+    const roundPdf = Buffer.from(roundReportPdf(report, null));
+    const teacherPdf = Buffer.from(teacherHistoryPdf(history));
 
     expect(roundPdf.subarray(0, 5).toString()).toBe("%PDF-");
     expect(roundPdf.toString("latin1")).toContain("Relat");
     expect(teacherPdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(roundPdf.toString("latin1")).toContain("(- Gostei -> muito [emoji]) Tj");
+    expect(teacherPdf.toString("latin1")).toContain("(Ana [emoji] Lima) Tj");
+    // Na tabela, a coluna estreita quebra o comentário em linhas.
+    expect(teacherPdf.toString("latin1")).toContain("(Gostei -> muito");
   });
 });
 

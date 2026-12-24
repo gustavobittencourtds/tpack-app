@@ -1,9 +1,12 @@
-import { formatModes, formatNumber, type Statistics } from "./statistics";
+import { formatModes, formatNumber, hasNoRepeatedAnswer, type Statistics } from "./statistics";
 
 /**
- * Textos e limites do sistema aprovado no TCC (round.tsx da v1), preservados sem alteração.
- * A única correção é a moda com empates: a v1 calculava NaN e sempre dizia que ela representava
- * o grupo. Aqui vale a moda mais distante da média.
+ * Textos e limites do sistema aprovado no TCC (round.tsx da v1), preservados sem alteração. As
+ * correções da v2 não mudam nenhum deles:
+ * - moda com empates: a v1 calculava NaN e sempre dizia que ela representava o grupo. Aqui vale a
+ *   moda mais distante da média;
+ * - textos próprios, no fim do arquivo, para os casos em que os aprovados se contradiriam ou
+ *   afirmariam algo que as respostas não mostram.
  */
 export const MEAN_THRESHOLD = 3.5;
 const STANDARD_DEVIATION_THRESHOLD = 1;
@@ -114,30 +117,79 @@ export interface MetricReading {
   suggestion: string;
 }
 
-function reading(key: MetricKey, value: string, isHigh: boolean): MetricReading {
-  const { name, definition, high, low } = METRIC_TEXTS[key];
-  const [interpretation, suggestion] = isHigh ? high : low;
-  return { key, name, value, definition, interpretation, suggestion };
+/** Métricas cujo texto aprovado diz se o grupo pensa parecido. */
+type AgreementKey = "standardDeviation" | "median" | "range" | "coefficientOfVariation";
+
+const AGREEMENT_TEXTS: Record<AgreementKey, { label: string; opening: string }> = {
+  standardDeviation: {
+    label: "o desvio padrão",
+    opening: "As respostas ficaram, em geral, perto da média",
+  },
+  median: { label: "a mediana", opening: "A mediana está próxima da média" },
+  range: { label: "a amplitude", opening: "A menor e a maior resposta estão próximas" },
+  coefficientOfVariation: {
+    label: "o coeficiente de variação",
+    opening: "A variação é pequena em relação à média",
+  },
+};
+
+const SINGLE_ANSWER_TEXTS: [string, string] = [
+  "Há só uma resposta, então ainda não dá para comparar os professores.",
+  "Use esta métrica a partir de duas respostas.",
+];
+
+const NO_MODE_TEXTS: [string, string] = [
+  "Nenhuma resposta se repetiu, então não há uma resposta mais comum.",
+  "Use a média e a mediana para entender o grupo.",
+];
+
+const listFormatter = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+
+/** Uma métrica não chama atenção, mas outras chamam: dizer que o grupo está alinhado as negaria. */
+function partialAgreementTexts(key: AgreementKey, divergent: AgreementKey[]): [string, string] {
+  const labels = listFormatter.format(divergent.map((item) => AGREEMENT_TEXTS[item].label));
+  const verb = divergent.length === 1 ? "aponta" : "apontam";
+  return [
+    `${AGREEMENT_TEXTS[key].opening}, mas ${labels} ${verb} diferenças no grupo.`,
+    "Entenda essas diferenças antes de considerar o grupo alinhado.",
+  ];
 }
 
 export function interpret(statistics: Statistics): MetricReading[] {
-  const { mean, standardDeviation, median, modes, range, coefficientOfVariation } = statistics;
+  const { n, mean, standardDeviation, median, modes, range, coefficientOfVariation } = statistics;
   const farthestModeDistance = Math.max(...modes.map((mode) => Math.abs(mode - mean)));
 
+  const isHigh: Record<MetricKey, boolean> = {
+    mean: mean < MEAN_THRESHOLD,
+    standardDeviation: standardDeviation > STANDARD_DEVIATION_THRESHOLD,
+    median: Math.abs(median - mean) > DISTANCE_THRESHOLD,
+    mode: farthestModeDistance > DISTANCE_THRESHOLD,
+    range: range > RANGE_THRESHOLD,
+    coefficientOfVariation: coefficientOfVariation > COEFFICIENT_OF_VARIATION_THRESHOLD,
+  };
+  const divergent = (Object.keys(AGREEMENT_TEXTS) as AgreementKey[]).filter((key) => isHigh[key]);
+
+  function texts(key: MetricKey): [string, string] {
+    if (key === "mean") return METRIC_TEXTS.mean[isHigh.mean ? "high" : "low"];
+    if (n === 1) return SINGLE_ANSWER_TEXTS;
+    if (key === "mode" && hasNoRepeatedAnswer(statistics)) return NO_MODE_TEXTS;
+    if (isHigh[key]) return METRIC_TEXTS[key].high;
+    if (key !== "mode" && divergent.length > 0) return partialAgreementTexts(key, divergent);
+    return METRIC_TEXTS[key].low;
+  }
+
+  function reading(key: MetricKey, value: string): MetricReading {
+    const { name, definition } = METRIC_TEXTS[key];
+    const [interpretation, suggestion] = texts(key);
+    return { key, name, value, definition, interpretation, suggestion };
+  }
+
   return [
-    reading("mean", formatNumber(mean), mean < MEAN_THRESHOLD),
-    reading(
-      "standardDeviation",
-      formatNumber(standardDeviation),
-      standardDeviation > STANDARD_DEVIATION_THRESHOLD,
-    ),
-    reading("median", formatNumber(median), Math.abs(median - mean) > DISTANCE_THRESHOLD),
-    reading("mode", formatModes(modes), farthestModeDistance > DISTANCE_THRESHOLD),
-    reading("range", formatNumber(range), range > RANGE_THRESHOLD),
-    reading(
-      "coefficientOfVariation",
-      `${formatNumber(coefficientOfVariation)}%`,
-      coefficientOfVariation > COEFFICIENT_OF_VARIATION_THRESHOLD,
-    ),
+    reading("mean", formatNumber(mean)),
+    reading("standardDeviation", formatNumber(standardDeviation)),
+    reading("median", formatNumber(median)),
+    reading("mode", formatModes(statistics)),
+    reading("range", formatNumber(range)),
+    reading("coefficientOfVariation", `${formatNumber(coefficientOfVariation)}%`),
   ];
 }

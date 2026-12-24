@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import { deliverableWhere, ROUND_EMAIL_TYPES } from "@/modules/email/service";
+import { deliverableRoundEmailsWhere } from "@/modules/email/service";
+import { toDateInputValue } from "@/modules/rounds/schemas";
 import { listRounds } from "@/modules/rounds/service";
 import { roundLabel } from "@/modules/rounds/status";
 
@@ -11,8 +12,10 @@ function pendingText(count: number) {
   return count === 1 ? "falta 1 professor responder" : `faltam ${count} professores responder`;
 }
 
+/** Dias de calendário em Brasília, porque o prazo vai até o fim do dia: 0 é hoje, 1 é amanhã. */
 export function daysUntil(date: Date, now = new Date()) {
-  return Math.max(0, Math.ceil((date.getTime() - now.getTime()) / DAY_MS));
+  const [end, today] = [date, now].map((value) => Date.parse(toDateInputValue(value)));
+  return Math.max(0, Math.round((Number(end) - Number(today)) / DAY_MS));
 }
 
 export async function getDashboard(schoolId: string) {
@@ -24,9 +27,7 @@ export async function getDashboard(schoolId: string) {
       where: { schoolId, cancelledAt: null, deliveryStatus: "FAILED" },
       _count: true,
     }),
-    db.emailOutbox.count({
-      where: { ...deliverableWhere(), type: { in: ROUND_EMAIL_TYPES }, schoolId },
-    }),
+    db.emailOutbox.count({ where: deliverableRoundEmailsWhere(schoolId) }),
   ]);
 
   const failuresByRound = new Map(failures.map((item) => [item.roundId, item._count]));
@@ -85,7 +86,8 @@ export async function getDashboard(schoolId: string) {
     openCount: open.length,
     responseRate: invited ? Math.round((answered / invited) * 100) : null,
     pendingResponses: invited - answered,
-    failedEmails: [...failuresByRound.values()].reduce((sum, count) => sum + count, 0),
+    // Só das rodadas abertas, onde ainda dá para reenviar. São as mesmas listadas em attention.
+    failedEmails: openRounds.reduce((sum, round) => sum + round.failed, 0),
     pendingEmails,
     openRounds,
     attention,

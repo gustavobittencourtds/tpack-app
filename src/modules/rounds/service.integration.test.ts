@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearEmails, extractLink, readEmails } from "@tests/support/emails";
 import { createManager, createTeachers, resetDatabase, testDb } from "@tests/support/factories";
+import { deliverEmail } from "@/modules/email/service";
 import { resolveInvitationLink } from "@/modules/invitations/service";
 import { archiveTeacher, deleteTeacher } from "@/modules/teachers/service";
 import { parseDeadline, toDateInputValue, type RoundInput } from "./schemas";
@@ -365,6 +366,58 @@ describe("envio dos convites", () => {
     ]);
 
     expect(readEmails()).toHaveLength(4);
+  });
+});
+
+describe("envio com a rodada encerrada", () => {
+  async function pendingRound() {
+    const context = await setup(2);
+    return { ...context, roundId: await openedRound(context) };
+  }
+
+  it("não envia convites depois do encerramento e retoma se a rodada for reaberta", async () => {
+    const { schoolId, userId, roundId } = await pendingRound();
+    await closeRound(schoolId, userId, roundId);
+
+    expect(await processRoundEmails(schoolId, roundId)).toEqual({
+      processed: 0,
+      remaining: 0,
+      failed: 0,
+    });
+    expect(readEmails()).toHaveLength(0);
+    expect((await getRoundDetail(schoolId, roundId))?.pendingEmails).toBe(0);
+
+    await extendRound(schoolId, userId, roundId, parseDeadline("2030-03-15") as Date);
+    expect((await getRoundDetail(schoolId, roundId))?.pendingEmails).toBe(2);
+    await drainQueue(schoolId, roundId);
+
+    expect(readEmails()).toHaveLength(2);
+    // O e-mail traz o prazo novo, e não o do momento em que entrou na fila.
+    expect(readEmails()[0]?.text).toContain("15 de março de 2030");
+  });
+
+  it("também para quando o prazo passa sozinho", async () => {
+    const { schoolId, roundId } = await pendingRound();
+    await testDb.round.update({
+      where: { id: roundId },
+      data: { closesAt: new Date(Date.now() - 1000) },
+    });
+
+    expect(await processRoundEmails(schoolId, roundId)).toMatchObject({ processed: 0 });
+    expect(readEmails()).toHaveLength(0);
+  });
+
+  it("não envia se a rodada encerrar depois de o lote ser escolhido", async () => {
+    const { schoolId, userId, roundId } = await pendingRound();
+    const [email] = await testDb.emailOutbox.findMany();
+    await closeRound(schoolId, userId, roundId);
+
+    await deliverEmail(String(email?.id));
+
+    expect(readEmails()).toHaveLength(0);
+    expect(
+      await testDb.emailOutbox.findUniqueOrThrow({ where: { id: String(email?.id) } }),
+    ).toMatchObject({ status: "PENDING", attempts: 0 });
   });
 });
 

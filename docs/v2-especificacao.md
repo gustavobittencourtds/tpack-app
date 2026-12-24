@@ -58,6 +58,7 @@ Trabalhos futuros previstos no artigo e como são tratados:
 
 - O ciclo é rascunho, aberta e encerrada. Selecionar professores e enviar continua sendo um fluxo único, como no sistema aprovado. A rodada só fica em rascunho se o gestor sair antes de enviar.
 - O gestor define a data de encerramento. A rodada encerra sozinha nessa data e pode ser prorrogada.
+- Convites e lembretes que ainda não saíram ficam parados quando a rodada encerra. Se ela for reaberta, o gestor pode continuar o envio, já com o prazo novo.
 - Uma escola pode ter várias rodadas abertas ao mesmo tempo.
 - Com a rodada aberta, o gestor pode adicionar professores e cancelar convites de quem ainda não respondeu. Respostas enviadas não são removidas.
 - O convite usa um modelo fixo de e-mail, com uma mensagem opcional do gestor.
@@ -95,6 +96,7 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - O gestor escolhe as rodadas a comparar e vê as notas por construto lado a lado, com a diferença.
 - A página de cada professor lista as rodadas dele, as notas por construto e as respostas.
 - O resumo por construto aponta os mais altos, os mais baixos e onde o grupo diverge, sem classificar construtos em baixo, médio e alto.
+- No PDF, emojis aparecem como `[emoji]` e setas como `->`, porque a fonte padrão não tem esses caracteres. Na tela e no CSV, o texto fica completo.
 - A rodada completa é exportada em PDF e CSV. O PDF traz data, número de professores e as tabelas por dimensão, com as 6 métricas de cada questão.
 - As respostas individuais de cada professor são exportadas em PDF e CSV.
 - Os CSV exportados neutralizam células iniciadas por `=`, `+`, `-` ou `@`, porque nomes vindos de importação podem virar fórmulas ao abrir a planilha.
@@ -118,7 +120,8 @@ As fórmulas e os limites abaixo vêm do sistema aprovado (`report.ts` e `round.
 - A média, a mediana e a amplitude seguem as definições usuais.
 - O desvio padrão é populacional (divisão por `n`), como no sistema aprovado. Exemplo da Figura A.13: as respostas 3,0 e 3,2 dão média 3,10, desvio 0,10 e CV 3,23%.
 - O coeficiente de variação é o desvio padrão dividido pela média, em porcentagem.
-- A moda retorna todos os valores empatados, como na Figura A.13.
+- A moda retorna todos os valores empatados, como na Figura A.13. Com três ou mais respostas, todas diferentes, a tela e as exportações mostram "Sem moda" no lugar da lista, que seria a de todas as respostas.
+- A nota do construto entra nas estatísticas sem arredondamento. Uma nota de 3,475 fica abaixo do limite de 3,5.
 - A taxa de resposta, acrescentada na v2, é o total de envios finais dividido pelos convites não cancelados.
 - Só o último preenchimento enviado de cada convite entra nas estatísticas. Rascunhos e respostas substituídas ficam de fora.
 
@@ -140,6 +143,12 @@ As fórmulas e os limites abaixo vêm do sistema aprovado (`report.ts` e `round.
 |                         |                                             | `<= 20%`                    | Um valor baixo mostra que o grupo pensa parecido.                                             | O grupo está alinhado; consolide essa prática.                                                |
 
 Correção necessária: com mais de uma moda, o sistema atual calcula `NaN` e sempre cai em "reflete bem". Na v2, a regra usa a moda mais distante da média, porque um empate longe da média também indica que o valor mais comum não representa o grupo.
+
+Os textos da tabela não mudam, mas três situações usam textos próprios, porque os aprovados se contradiriam ou afirmariam algo que as respostas não mostram. Os limites e as fórmulas continuam os mesmos:
+
+- **Métricas em desacordo:** quando desvio padrão, mediana, amplitude ou coeficiente de variação passa do limite, as demais deixam de dizer que o grupo está alinhado. Elas citam quais métricas apontam diferenças.
+- **Uma só resposta:** todas as métricas, menos a média, informam que ainda não dá para comparar os professores.
+- **Nenhuma resposta repetida:** a moda informa que não há uma resposta mais comum.
 
 ## Modelo de dados
 

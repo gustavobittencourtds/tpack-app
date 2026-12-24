@@ -80,7 +80,8 @@ const METRIC_DETAILS: Record<string, { icon: LucideIcon; description: string }> 
   },
   mode: {
     icon: ChartColumn,
-    description: "A resposta mais comum. Quando há empate, todas aparecem.",
+    description:
+      "A resposta mais comum. Quando há empate, todas aparecem. Com três ou mais respostas, todas diferentes, o relatório mostra “Sem moda”.",
   },
   range: { icon: MoveHorizontal, description: "A diferença entre a menor e a maior resposta." },
   coefficientOfVariation: {

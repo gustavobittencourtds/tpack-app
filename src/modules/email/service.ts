@@ -2,6 +2,7 @@ import type { EmailType, Prisma } from "@/generated/prisma/client";
 import { runInBackground } from "@/lib/background";
 import { db } from "@/lib/db";
 import { invitationLink } from "@/modules/invitations/token";
+import { openRoundWhere } from "@/modules/rounds/status";
 import { getEmailProvider } from "./provider";
 import {
   renderOutboxEmail,
@@ -120,6 +121,18 @@ export function deliverableWhere(): Prisma.EmailOutboxWhereInput {
   };
 }
 
+/**
+ * Convites e lembretes prontos para envio. Com a rodada encerrada, eles ficam na fila sem sair, e
+ * voltam a contar se o gestor a reabrir.
+ */
+export function deliverableRoundEmailsWhere(schoolId: string, roundId?: string) {
+  return {
+    ...deliverableWhere(),
+    type: { in: ROUND_EMAIL_TYPES },
+    invitation: { schoolId, roundId, round: openRoundWhere() },
+  } satisfies Prisma.EmailOutboxWhereInput;
+}
+
 /** Envia um e-mail da fila. A troca de status garante que só uma execução o envie. */
 export async function deliverEmail(id: string) {
   const { count } = await db.emailOutbox.updateMany({
@@ -127,6 +140,8 @@ export async function deliverEmail(id: string) {
       id,
       attempts: { lt: MAX_ATTEMPTS },
       OR: [{ status: "FAILED" }, ...(deliverableWhere().OR ?? [])],
+      // A rodada pode encerrar entre a escolha do lote e o envio.
+      NOT: { type: { in: ROUND_EMAIL_TYPES }, invitation: { round: { NOT: openRoundWhere() } } },
     },
     data: { status: "SENDING", attempts: { increment: 1 } },
   });
@@ -134,7 +149,11 @@ export async function deliverEmail(id: string) {
 
   const row = await db.emailOutbox.findUniqueOrThrow({
     where: { id },
-    include: { invitation: { select: { tokenVersion: true, cancelledAt: true } } },
+    include: {
+      invitation: {
+        select: { tokenVersion: true, cancelledAt: true, round: { select: { closesAt: true } } },
+      },
+    },
   });
 
   if (row.invitation?.cancelledAt) {
@@ -155,7 +174,11 @@ export async function deliverEmail(id: string) {
       });
     } else if (row.invitationId && row.invitation) {
       const type = row.type as "ROUND_INVITATION" | "ROUND_REMINDER";
-      const payload = row.payload as unknown as RoundEmailPayload;
+      const payload: RoundEmailPayload = {
+        ...(row.payload as unknown as RoundEmailPayload),
+        // O prazo pode ter mudado enquanto o e-mail esperava na fila.
+        closesAt: row.invitation.round.closesAt.toISOString(),
+      };
       const link = invitationLink(row.invitationId, row.invitation.tokenVersion);
       await getEmailProvider().send({
         to: row.recipient,

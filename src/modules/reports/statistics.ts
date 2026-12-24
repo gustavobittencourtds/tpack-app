@@ -13,33 +13,38 @@ export interface Statistics {
   coefficientOfVariation: number;
 }
 
+/**
+ * As contas usam milionésimos inteiros, para a moda, os empates e os limites não dependerem de erro
+ * de ponto flutuante. Não arredonde para décimos: a nota de um construto é uma média, como 3,475.
+ */
+const UNITS = 1_000_000;
+
 export function summarize(values: number[]): Statistics | null {
   const n = values.length;
   if (n === 0) return null;
 
-  // Em décimos inteiros, para a moda e os empates não dependerem de erro de ponto flutuante.
-  const tenths = values.map((value) => Math.round(value * 10));
-  const sorted = [...tenths].sort((a, b) => a - b);
+  const units = values.map((value) => Math.round(value * UNITS));
+  const sorted = [...units].sort((a, b) => a - b);
 
-  const mean = tenths.reduce((sum, value) => sum + value, 0) / n / 10;
+  const mean = units.reduce((sum, value) => sum + value, 0) / n / UNITS;
   const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
   const standardDeviation = Math.sqrt(variance);
 
   const middle = Math.floor(n / 2);
   const median =
     n % 2 === 0
-      ? (Number(sorted[middle - 1]) + Number(sorted[middle])) / 2 / 10
-      : Number(sorted[middle]) / 10;
+      ? (Number(sorted[middle - 1]) + Number(sorted[middle])) / 2 / UNITS
+      : Number(sorted[middle]) / UNITS;
 
   const counts = new Map<number, number>();
-  for (const value of tenths) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const value of units) counts.set(value, (counts.get(value) ?? 0) + 1);
   const highest = Math.max(...counts.values());
   const modes = [...counts.entries()]
     .filter(([, count]) => count === highest)
-    .map(([value]) => value / 10)
+    .map(([value]) => value / UNITS)
     .sort((a, b) => a - b);
 
-  const range = (Number(sorted.at(-1)) - Number(sorted[0])) / 10;
+  const range = (Number(sorted.at(-1)) - Number(sorted[0])) / UNITS;
   // Na escala de 1 a 5 a média nunca é zero.
   const coefficientOfVariation = (standardDeviation / mean) * 100;
 
@@ -55,6 +60,16 @@ export function formatNumber(value: number, decimals = 2) {
   return value.toFixed(decimals).replace(".", ",");
 }
 
-export function formatModes(modes: number[]) {
-  return modes.map((mode) => formatNumber(mode)).join(" e ");
+/** Todas as respostas são diferentes. Com uma só resposta, não há o que comparar. */
+export function hasNoRepeatedAnswer({ n, modes }: Pick<Statistics, "n" | "modes">) {
+  return n > 1 && modes.length === n;
+}
+
+/**
+ * Com a escala de 0,1 e poucas respostas, é comum nenhuma se repetir, e a lista de empates seria a
+ * lista de todas as respostas. Com duas respostas, a lista continua como na Figura A.13 do artigo.
+ */
+export function formatModes(statistics: Pick<Statistics, "n" | "modes">) {
+  if (statistics.n > 2 && hasNoRepeatedAnswer(statistics)) return "Sem moda";
+  return statistics.modes.map((mode) => formatNumber(mode)).join(" e ");
 }

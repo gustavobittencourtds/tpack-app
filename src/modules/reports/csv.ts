@@ -50,7 +50,7 @@ export function roundStatisticsCsv(report: RoundReport) {
               formatNumber(statistics.mean),
               formatNumber(statistics.standardDeviation),
               formatNumber(statistics.median),
-              formatModes(statistics.modes),
+              formatModes(statistics),
               formatNumber(statistics.range),
               formatNumber(statistics.coefficientOfVariation),
             ]
@@ -66,7 +66,7 @@ export function roundStatisticsCsv(report: RoundReport) {
         formatNumber(construct.mean),
         formatNumber(construct.standardDeviation),
         formatNumber(construct.median),
-        formatModes(construct.modes),
+        formatModes(construct),
         formatNumber(construct.range),
         formatNumber(construct.coefficientOfVariation),
       ]);

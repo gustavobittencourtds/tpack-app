@@ -9,7 +9,7 @@ function formatted(values: number[]) {
     mean: formatNumber(statistics.mean),
     standardDeviation: formatNumber(statistics.standardDeviation),
     median: formatNumber(statistics.median),
-    modes: formatModes(statistics.modes),
+    modes: formatModes(statistics),
     range: formatNumber(statistics.range),
     coefficientOfVariation: `${formatNumber(statistics.coefficientOfVariation)}%`,
   };
@@ -75,6 +75,31 @@ describe("estatísticas, casos gerais", () => {
     expect(summarize([1.2, 4.8, 3.3])?.modes).toEqual([1.2, 3.3, 4.8]);
   });
 
+  it("mostra 'Sem moda' quando três ou mais respostas são todas diferentes", () => {
+    expect(formatModes({ n: 3, modes: [1.2, 3.3, 4.8] })).toBe("Sem moda");
+    expect(formatted([1.2, 4.8, 3.3]).modes).toBe("Sem moda");
+    // Empate de valores que se repetem continua listado.
+    expect(formatted([3, 3, 4, 4]).modes).toBe("3,00 e 4,00");
+    expect(formatted([3.7]).modes).toBe("3,70");
+  });
+
+  it("não arredonda a nota do construto, que tem mais de uma casa decimal", () => {
+    // Média de 3,4, 3,5, 3,5 e 3,5. Arredondar para décimos daria 3,5 e desvio de 0,025.
+    expect(summarize([3.475])).toMatchObject({
+      mean: 3.475,
+      median: 3.475,
+      modes: [3.475],
+      standardDeviation: 0,
+    });
+    expect(summarize([3.475, 3.525])).toMatchObject({ mean: 3.5, median: 3.5 });
+    expect(summarize([3.475, 3.525])?.range).toBeCloseTo(0.05, 10);
+  });
+
+  it("a média no limite não muda por erro de ponto flutuante", () => {
+    // Somados direto, 3.3 + 3.4 + 3.8 podem dar um pouco menos que 10,5.
+    expect(summarize([3.3, 3.4, 3.8])?.mean).toBe(3.5);
+  });
+
   it("não sofre com erro de ponto flutuante nos empates", () => {
     // 0.1 + 0.2 em ponto flutuante não é 0.3.
     expect(summarize([0.1 + 0.2 + 3, 3.3, 4])?.modes).toEqual([3.3]);
@@ -121,7 +146,9 @@ describe("interpretações e sugestões, com os textos e limites da v1", () => {
     expect(readings([1, 3.2]).standardDeviation?.suggestion).toBe(
       "Promova discussões para alinhar as percepções.",
     );
-    expect(readings([2, 4]).standardDeviation?.interpretation).toBe(
+    // Desvio de exatamente 1, com outras métricas acima do limite.
+    expect(readings([4, 4, 2, 2]).standardDeviation?.interpretation).not.toContain("Se for alto");
+    expect(readings([3.8, 4, 4]).standardDeviation?.interpretation).toBe(
       "Se for baixo, todos responderam de forma parecida.",
     );
   });
@@ -138,14 +165,14 @@ describe("interpretações e sugestões, com os textos e limites da v1", () => {
       "Quando está longe da média, indica que a resposta mais escolhida não representa o grupo todo.",
     );
     // Modas 2,9 e 3,1, perto da média.
-    expect(readings([2.9, 3.1]).mode?.interpretation).toBe(
+    expect(readings([2.9, 2.9, 3.1, 3.1]).mode?.interpretation).toBe(
       "A resposta mais comum reflete bem a opinião do grupo.",
     );
   });
 
   it("amplitude acima de 2 é grande", () => {
     expect(readings([1, 3.1]).range?.interpretation).toContain("muito variadas");
-    expect(readings([1, 3]).range?.interpretation).toContain("próximas");
+    expect(readings([1, 3]).range?.interpretation).toContain("estão próximas");
   });
 
   it("CV acima de 20% é alto; 20% exato ainda é baixo", () => {
@@ -156,6 +183,66 @@ describe("interpretações e sugestões, com os textos e limites da v1", () => {
     expect(readings([3.0, 4.6]).coefficientOfVariation?.interpretation).toBe(
       "Quanto maior o CV, mais diferentes são as respostas.",
     );
+  });
+
+  it("não diz que o grupo está alinhado quando outra métrica aponta diferenças", () => {
+    // Desvio 0,74 (baixo), amplitude 2,2 e CV acima de 20%: o caso visto na revisão.
+    const result = readings([2.2, 2.6, 3.3, 3.4, 3.5, 4.4]);
+
+    expect(result.range?.interpretation).toBe(
+      "Uma amplitude grande mostra que as percepções são muito variadas.",
+    );
+    expect(result.coefficientOfVariation?.interpretation).toBe(
+      "Quanto maior o CV, mais diferentes são as respostas.",
+    );
+    expect(result.standardDeviation).toMatchObject({
+      interpretation:
+        "As respostas ficaram, em geral, perto da média, mas a amplitude e o coeficiente de variação apontam diferenças no grupo.",
+      suggestion: "Entenda essas diferenças antes de considerar o grupo alinhado.",
+    });
+    expect(result.median?.interpretation).toBe(
+      "A mediana está próxima da média, mas a amplitude e o coeficiente de variação apontam diferenças no grupo.",
+    );
+  });
+
+  it("nenhuma combinação de respostas diz ao mesmo tempo que o grupo está e não está alinhado", () => {
+    const aligned =
+      /todos responderam|está alinhado;|pensa parecido|pensa de forma|indicando consist/;
+    const divergent =
+      /muitas opiniões|muito variadas|mais diferentes são|muito diferente da média|apontam? diferenças/;
+    const scale = [1, 1.6, 2.3, 3, 3.4, 4.1, 4.7, 5];
+    let mixed = 0;
+
+    for (const a of scale)
+      for (const b of scale)
+        for (const c of scale)
+          for (const d of scale) {
+            const texts = Object.values(readings([a, b, c, d])).map(
+              (item) => `${item.interpretation} ${item.suggestion}`,
+            );
+            const hasDivergence = texts.some((text) => divergent.test(text));
+            if (hasDivergence) mixed += 1;
+            expect(hasDivergence && texts.some((text) => aligned.test(text))).toBe(false);
+          }
+    expect(mixed).toBeGreaterThan(0);
+  });
+
+  it("com uma só resposta, não fala em grupo alinhado", () => {
+    const { mean, ...others } = readings([4]);
+
+    expect(mean?.interpretation).toBe("Uma média alta mostra segurança na prática.");
+    for (const item of Object.values(others)) {
+      expect(item?.interpretation).toBe(
+        "Há só uma resposta, então ainda não dá para comparar os professores.",
+      );
+    }
+  });
+
+  it("sem respostas repetidas, explica que não há resposta mais comum", () => {
+    expect(readings([3, 3.2, 3.4]).mode).toMatchObject({
+      value: "Sem moda",
+      interpretation: "Nenhuma resposta se repetiu, então não há uma resposta mais comum.",
+    });
   });
 
   it("traz as 6 métricas, na ordem do sistema aprovado", () => {

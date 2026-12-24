@@ -21,10 +21,12 @@ interface RoundPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-function deliveryNote(row: InvitationRow) {
+function deliveryNote(row: InvitationRow, isOpen: boolean) {
   if (row.response === "CANCELLED" || row.response === "SUBMITTED") return null;
   if (row.deliveryStatus === "FAILED") return { text: "E-mail não entregue", isError: true };
-  if (row.deliveryStatus === "PENDING") return { text: "E-mail aguardando envio", isError: false };
+  if (row.deliveryStatus === "PENDING") {
+    return { text: isOpen ? "E-mail aguardando envio" : "Convite não enviado", isError: false };
+  }
   if (row.lastReminderAt) {
     return { text: `Lembrado em ${formatDateTime(row.lastReminderAt)}`, isError: false };
   }
@@ -121,7 +123,7 @@ export default async function RoundPage({ params, searchParams }: RoundPageProps
         </p>
         <ul className="mt-3">
           {round.invitations.map((row) => {
-            const note = deliveryNote(row);
+            const note = deliveryNote(row, isOpen);
             const canAct =
               isOpen && row.teacherId && !row.isTeacherArchived && row.response !== "CANCELLED";
 

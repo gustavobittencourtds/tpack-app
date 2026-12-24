@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import {
-  deliverableWhere,
+  deliverableRoundEmailsWhere,
   deliverEmail,
   enqueueRoundEmails,
   ROUND_EMAIL_TYPES,
@@ -187,11 +187,7 @@ async function snapshotAndQueueInvitations(
 
 /** Envia um lote curto, para respeitar o tempo máximo das funções da Vercel. */
 export async function processRoundEmails(schoolId: string, roundId: string) {
-  const where: Prisma.EmailOutboxWhereInput = {
-    ...deliverableWhere(),
-    type: { in: ROUND_EMAIL_TYPES },
-    invitation: { roundId, schoolId },
-  };
+  const where = deliverableRoundEmailsWhere(schoolId, roundId);
 
   const batch = await db.emailOutbox.findMany({
     where,
@@ -561,11 +557,7 @@ export async function getRoundDetail(schoolId: string, roundId: string) {
     .sort((a, b) => a.teacherName.localeCompare(b.teacherName, "pt-BR"));
 
   const pendingEmails = await db.emailOutbox.count({
-    where: {
-      ...deliverableWhere(),
-      type: { in: ROUND_EMAIL_TYPES },
-      invitation: { roundId, schoolId },
-    },
+    where: deliverableRoundEmailsWhere(schoolId, roundId),
   });
 
   return {
