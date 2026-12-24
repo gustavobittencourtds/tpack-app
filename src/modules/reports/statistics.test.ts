@@ -100,6 +100,16 @@ describe("estatísticas, casos gerais", () => {
     expect(summarize([3.3, 3.4, 3.8])?.mean).toBe(3.5);
   });
 
+  it("arredonda a metade para cima, mesmo com erro de ponto flutuante", () => {
+    expect(formatNumber(Number(average([4.6, 4.4, 5, 4.7])))).toBe("4,68");
+    expect(formatNumber(Number(average([3, 3, 3, 3.1])))).toBe("3,03");
+    expect(formatNumber(Number(average([3.4, 3.5, 3.5, 3.5])))).toBe("3,48");
+    expect(formatNumber(1.005)).toBe("1,01");
+    expect(formatNumber(4.674)).toBe("4,67");
+    expect(formatNumber(3.5, 1)).toBe("3,5");
+    expect(formatNumber(2, 0)).toBe("2");
+  });
+
   it("não sofre com erro de ponto flutuante nos empates", () => {
     // 0.1 + 0.2 em ponto flutuante não é 0.3.
     expect(summarize([0.1 + 0.2 + 3, 3.3, 4])?.modes).toEqual([3.3]);

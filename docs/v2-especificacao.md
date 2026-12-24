@@ -74,9 +74,9 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - O professor acessa por um link único, sem login.
 - A primeira tela explica a finalidade, informa que o gestor vê as respostas individuais, traz o contato da escola e pede um aceite, registrado com data e versão do texto.
 - Há uma seção por tela, com barra de progresso e botões de voltar e avançar.
-- A escala é um slider de 1,0 a 5,0 com passo de 0,1. Não tem valor até o primeiro toque. O valor fica em destaque, com botões − e + para ajuste fino. Os botões só funcionam depois da primeira resposta, para não induzir um valor a partir do meio da escala.
+- A escala é um slider de 1,0 a 5,0 com passo de 0,1. Não tem valor até o primeiro toque. O valor fica em destaque, com botões − e + para ajuste fino. Os botões só funcionam depois da primeira resposta, para não induzir um valor a partir do meio da escala. Antes dela, a tela já avisa que dá para ajustar de 0,1 em 0,1.
 - O slider trata os gestos por conta própria, porque no Safari do iPhone o controle nativo não responde ao toque na barra. No toque, só um toque completo ou um arraste na horizontal contam, para rolar a página não gravar respostas. Teclado e leitores de tela usam o controle nativo.
-- As 31 questões de escala são obrigatórias, e o comentário final é opcional.
+- As 31 questões de escala são obrigatórias, e o comentário final é opcional. O aviso de questões sem resposta fica no rodapé, para o conteúdo não mudar de lugar quando a pessoa responde.
 - Cada resposta é salva na hora, e o mesmo link retoma de onde parou em qualquer aparelho.
 - Uma tela de revisão aparece antes do envio final. Depois do envio, as respostas ficam travadas.
 - Depois do envio, o servidor manda um e-mail de confirmação com a cópia das respostas, como sugerido na validação do artigo. O texto de aceite informa isso.
@@ -95,7 +95,7 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - Os filtros por área e etapa sempre mostram quantas respostas compõem o número.
 - O gestor escolhe as rodadas a comparar e vê as notas por construto lado a lado, com a diferença.
 - A página de cada professor lista as rodadas dele, as notas por construto e as respostas.
-- O resumo por construto aponta os mais altos, os mais baixos e onde o grupo diverge, sem classificar construtos em baixo, médio e alto.
+- O resumo por construto aponta os mais altos, os mais baixos e onde o grupo diverge, sem classificar construtos em baixo, médio e alto. Construtos empatados no valor exibido são todos citados. Sem desvio entre as respostas, como em uma rodada com uma só, a divergência não aparece.
 - No PDF, emojis aparecem como `[emoji]` e setas como `->`, porque a fonte padrão não tem esses caracteres. Na tela e no CSV, o texto fica completo.
 - A rodada completa é exportada em PDF e CSV. O PDF traz data, número de professores e as tabelas por dimensão, com as 6 métricas de cada questão.
 - As respostas individuais de cada professor são exportadas em PDF e CSV.
@@ -121,7 +121,7 @@ As fórmulas e os limites abaixo vêm do sistema aprovado (`report.ts` e `round.
 - O desvio padrão é populacional (divisão por `n`), como no sistema aprovado. Exemplo da Figura A.13: as respostas 3,0 e 3,2 dão média 3,10, desvio 0,10 e CV 3,23%.
 - O coeficiente de variação é o desvio padrão dividido pela média, em porcentagem.
 - A moda retorna todos os valores empatados, como na Figura A.13. Com três ou mais respostas, todas diferentes, a tela e as exportações mostram "Sem moda" no lugar da lista, que seria a de todas as respostas.
-- A nota do construto entra nas estatísticas sem arredondamento. Uma nota de 3,475 fica abaixo do limite de 3,5.
+- A nota do construto entra nas estatísticas sem arredondamento. Uma nota de 3,475 fica abaixo do limite de 3,5. Só a exibição arredonda, com a metade para cima: 4,675 aparece como 4,68.
 - A taxa de resposta, acrescentada na v2, é o total de envios finais dividido pelos convites não cancelados.
 - Só o último preenchimento enviado de cada convite entra nas estatísticas. Rascunhos e respostas substituídas ficam de fora.
 

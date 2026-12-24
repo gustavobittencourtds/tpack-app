@@ -8,6 +8,7 @@ import { CONSTRUCT_DESCRIPTIONS } from "./constructs";
 import { filtersQuery } from "./filters";
 import { LowMeanTag, MeanBar } from "./mean-bar";
 import type { RoundReport, SectionResult } from "./service";
+import { formatNumber } from "./statistics";
 
 function SectionDetail({ section }: { section: SectionResult }) {
   return (
@@ -17,9 +18,7 @@ function SectionDetail({ section }: { section: SectionResult }) {
         {section.kind === "CONSTRUCT" && section.construct && (
           <p className="text-muted text-sm">
             Nota do construto:{" "}
-            <strong className="text-ink">
-              {section.construct.mean.toFixed(2).replace(".", ",")}
-            </strong>
+            <strong className="text-ink">{formatNumber(section.construct.mean)}</strong>
           </p>
         )}
       </div>

@@ -227,6 +227,43 @@ describe("relatório da rodada", () => {
     ]);
   });
 
+  it("cita todos os construtos empatados na maior e na menor média", async () => {
+    const { inst, school, round, invitations } = await setup(2);
+    const scores = { PK: 5, CK: 5, TK: 5, PCK: 2, TPK: 2 };
+    await answer(inst, String(invitations[0]?.id), scores);
+    await answer(inst, String(invitations[1]?.id), { ...scores, TPACK: 4 });
+
+    const report = await getRoundReport(school.id, round.id);
+
+    expect(report?.summary).toEqual([
+      "Maior média: Conhecimento pedagógico, Conhecimento de conteúdo e Conhecimento em tecnologia (5,00).",
+      "Menor média: Conhecimento pedagógico do conteúdo e Conhecimento pedagógico tecnológico (2,00).",
+      "Maior divergência entre os professores: Conhecimento pedagógico tecnológico do conteúdo (desvio padrão de 0,50).",
+    ]);
+  });
+
+  it("não aponta divergência entre professores com uma só resposta", async () => {
+    const { inst, school, round, invitations } = await setup(1);
+    await answer(inst, String(invitations[0]?.id), { TK: 5, TPACK: 1 });
+
+    const report = await getRoundReport(school.id, round.id);
+
+    expect(report?.summary).toEqual([
+      "Maior média: Conhecimento em tecnologia (5,00).",
+      "Menor média: Conhecimento pedagógico tecnológico do conteúdo (1,00).",
+    ]);
+  });
+
+  it("com todos os construtos iguais, não separa maior e menor média", async () => {
+    const { inst, school, round, invitations } = await setup(2);
+    await answer(inst, String(invitations[0]?.id), 3.7);
+    await answer(inst, String(invitations[1]?.id), 3.7);
+
+    const report = await getRoundReport(school.id, round.id);
+
+    expect(report?.summary).toEqual(["Todos os construtos têm a mesma média (3,70)."]);
+  });
+
   it("sem respostas, mostra as questões sem estatística", async () => {
     const { school, round } = await setup(1);
 

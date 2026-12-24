@@ -56,8 +56,12 @@ export function average(values: number[]) {
   return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
+/** Arredonda a metade para cima. Só com `toFixed`, a média 4,675 sairia como 4,67. */
 export function formatNumber(value: number, decimals = 2) {
-  return value.toFixed(decimals).replace(".", ",");
+  const scale = 10 ** decimals;
+  const units = Math.round(value * UNITS);
+  const rounded = Math.round(units / (UNITS / scale)) / scale;
+  return rounded.toFixed(decimals).replace(".", ",");
 }
 
 /** Todas as respostas são diferentes. Com uma só resposta, não há o que comparar. */

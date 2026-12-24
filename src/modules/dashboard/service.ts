@@ -9,7 +9,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DEADLINE_WARNING_DAYS = 3;
 
 function pendingText(count: number) {
-  return count === 1 ? "falta 1 professor responder" : `faltam ${count} professores responder`;
+  return count === 1 ? "falta 1 resposta" : `faltam ${count} respostas`;
 }
 
 /** Dias de calendário em Brasília, porque o prazo vai até o fim do dia: 0 é hoje, 1 é amanhã. */

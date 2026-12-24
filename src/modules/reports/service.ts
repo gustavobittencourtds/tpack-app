@@ -111,7 +111,12 @@ function buildSections(sections: InstrumentSection[], respondents: AnswerMap[]):
     }));
 }
 
-/** Aponta os construtos mais altos, os mais baixos e onde o grupo diverge, sem classificá-los. */
+const titleList = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+
+/**
+ * Aponta os construtos mais altos, os mais baixos e onde o grupo diverge, sem classificá-los.
+ * O empate vale pelo número exibido: a tela não pode mostrar dois valores iguais e citar só um.
+ */
 export function describeConstructs(sections: SectionResult[]) {
   const constructs = sections.filter(
     (section): section is SectionResult & { construct: Statistics } =>
@@ -119,18 +124,33 @@ export function describeConstructs(sections: SectionResult[]) {
   );
   if (constructs.length < 2) return [];
 
-  const byMean = [...constructs].sort((a, b) => b.construct.mean - a.construct.mean);
-  const highest = byMean[0];
-  const lowest = byMean.at(-1);
-  const mostDivergent = [...constructs].sort(
-    (a, b) => b.construct.standardDeviation - a.construct.standardDeviation,
-  )[0];
+  const withValue = (metric: "mean" | "standardDeviation", value: string) =>
+    titleList.format(
+      constructs
+        .filter(({ construct }) => formatNumber(construct[metric]) === value)
+        .map(({ title }) => title),
+    );
+  const means = constructs.map(({ construct }) => construct.mean);
+  const highest = formatNumber(Math.max(...means));
+  const lowest = formatNumber(Math.min(...means));
+  const divergence = formatNumber(
+    Math.max(...constructs.map(({ construct }) => construct.standardDeviation)),
+  );
 
-  return [
-    `Maior média: ${highest?.title} (${formatNumber(Number(highest?.construct.mean))}).`,
-    `Menor média: ${lowest?.title} (${formatNumber(Number(lowest?.construct.mean))}).`,
-    `Maior divergência entre os professores: ${mostDivergent?.title} (desvio padrão de ${formatNumber(Number(mostDivergent?.construct.standardDeviation))}).`,
-  ];
+  const summary =
+    highest === lowest
+      ? [`Todos os construtos têm a mesma média (${highest}).`]
+      : [
+          `Maior média: ${withValue("mean", highest)} (${highest}).`,
+          `Menor média: ${withValue("mean", lowest)} (${lowest}).`,
+        ];
+  // Com uma só resposta, ou com todas iguais, não há divergência para apontar.
+  if (divergence !== formatNumber(0)) {
+    summary.push(
+      `Maior divergência entre os professores: ${withValue("standardDeviation", divergence)} (desvio padrão de ${divergence}).`,
+    );
+  }
+  return summary;
 }
 
 export interface ReportFilters {

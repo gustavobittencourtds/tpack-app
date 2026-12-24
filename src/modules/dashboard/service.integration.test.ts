@@ -56,9 +56,7 @@ describe("painel", () => {
     });
     expect(dashboard.openRounds.map((item) => item.id)).toEqual([soon.id, later.id]);
     expect(dashboard.attention.map((item) => item.kind)).toEqual(["failed", "deadline"]);
-    expect(dashboard.attention[1]?.text).toContain(
-      "encerra em 2 dias, faltam 2 professores responder",
-    );
+    expect(dashboard.attention[1]?.text).toContain("encerra em 2 dias, faltam 2 respostas");
     expect(dashboard.recentClosed).toHaveLength(1);
   });
 
@@ -144,6 +142,6 @@ describe("painel", () => {
     const dashboard = await getDashboard(school.id);
 
     expect(dashboard.openRounds[0]?.daysLeft).toBe(0);
-    expect(dashboard.attention[0]?.text).toContain("encerra hoje, falta 1 professor responder");
+    expect(dashboard.attention[0]?.text).toContain("encerra hoje, falta 1 resposta");
   });
 });
