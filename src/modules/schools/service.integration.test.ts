@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearEmails, readEmails } from "@tests/support/emails";
 import {
   createManager,
@@ -34,6 +34,20 @@ async function signIn(email: string, password: string) {
     }),
   );
 }
+
+// Os avisos saem em segundo plano. Sem esperar por eles, o de um teste chegaria à caixa de e-mails
+// já limpa do teste seguinte.
+afterEach(async () => {
+  await vi.waitFor(
+    async () => {
+      const waiting = await testDb.emailOutbox.count({
+        where: { status: { in: ["PENDING", "SENDING"] } },
+      });
+      expect(waiting).toBe(0);
+    },
+    { timeout: 5_000 },
+  );
+});
 
 describe("cadastro de escola", () => {
   beforeEach(async () => {
