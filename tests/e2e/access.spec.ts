@@ -259,6 +259,29 @@ test("link de redefinição sem token mostra como pedir outro", async ({ page })
   await expect(page.getByRole("link", { name: "Pedir um novo link" })).toBeVisible();
 });
 
+test("a apresentação ao lado do formulário fica à vista sem rolar a tela", async ({ page }) => {
+  test.skip(Number(page.viewportSize()?.width) < 768, "O texto só existe em telas largas.");
+  const headline = page.getByText("Conheça as competências da sua equipe e decida com dados.");
+  const details = page.getByText("Sete dimensões do conhecimento docente");
+
+  for (const viewport of [
+    { width: 1280, height: 600 },
+    { width: 768, height: 600 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const path of ["/cadastro", "/entrar", "/esqueci-a-senha", "/redefinir-senha"]) {
+      await page.goto(path);
+      await expect(headline).toBeInViewport({ ratio: 1 });
+      await expect(details).toBeInViewport({ ratio: 1 });
+
+      // No fim de um formulário longo, o texto continua ao lado dele.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(headline).toBeInViewport({ ratio: 1 });
+      await expect(details).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
 test("o gestor altera a própria senha", async ({ page }, info) => {
   const { email } = unique("conta", info.project.name);
   await createManager({ email });
