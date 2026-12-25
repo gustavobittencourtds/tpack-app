@@ -1,6 +1,7 @@
 import { requireManager } from "@/lib/auth/guards";
 import { fileResponse, notFoundResponse } from "@/lib/download";
 import { roundAnswersCsv, roundStatisticsCsv } from "@/modules/reports/csv";
+import { recordExport } from "@/modules/reports/export-log";
 import { filtersLabel, parseReportFilters } from "@/modules/reports/filters";
 import { roundReportPdf } from "@/modules/reports/pdf";
 import { getRoundAnswersTable, getRoundReport } from "@/modules/reports/service";
@@ -19,27 +20,31 @@ export async function GET(request: Request, { params }: ExportContext) {
   if (!id.success) return notFoundResponse();
 
   const filters = parseReportFilters(Object.fromEntries(new URL(request.url).searchParams));
-  const name = (suffix: string) => `rodada-${id.data.slice(-6)}-${suffix}`;
+  const respond = async (body: string | ArrayBuffer, contentType: string) => {
+    await recordExport({
+      schoolId: manager.schoolId,
+      userId: manager.userId,
+      file: arquivo,
+      source: { roundId: id.data },
+    });
+    return fileResponse(body, `rodada-${id.data.slice(-6)}-${arquivo}`, contentType);
+  };
 
   switch (arquivo) {
     case "estatisticas.csv": {
       const report = await getRoundReport(manager.schoolId, id.data, filters);
       if (!report) return notFoundResponse();
-      return fileResponse(roundStatisticsCsv(report), name("estatisticas.csv"), CSV);
+      return respond(roundStatisticsCsv(report), CSV);
     }
     case "respostas.csv": {
       const table = await getRoundAnswersTable(manager.schoolId, id.data);
       if (!table) return notFoundResponse();
-      return fileResponse(roundAnswersCsv(table), name("respostas.csv"), CSV);
+      return respond(roundAnswersCsv(table), CSV);
     }
     case "relatorio.pdf": {
       const report = await getRoundReport(manager.schoolId, id.data, filters);
       if (!report) return notFoundResponse();
-      return fileResponse(
-        roundReportPdf(report, filtersLabel(filters)),
-        name("relatorio.pdf"),
-        "application/pdf",
-      );
+      return respond(roundReportPdf(report, filtersLabel(filters)), "application/pdf");
     }
     default:
       return notFoundResponse();

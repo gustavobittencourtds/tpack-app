@@ -239,6 +239,28 @@ test("exportações e páginas de outra escola não ficam acessíveis", async ({
   expect(pageResponse?.status()).toBe(404);
 });
 
+test("cada exportação fica registrada, com quem baixou", async ({ page }) => {
+  const { round, teachers, user, password } = await seedRound();
+  await signInAs(page, user.email, password);
+
+  for (const path of [
+    `/rodadas/${round.id}/exportar/respostas.csv`,
+    `/professores/${teachers[0]?.id}/exportar/respostas.pdf`,
+    `/rodadas/${round.id}/exportar/desconhecido.csv`,
+  ]) {
+    await page.request.get(path);
+  }
+
+  const log = await testDb.auditLog.findMany({
+    where: { action: "DATA_EXPORTED", actorUserId: user.id },
+    orderBy: { createdAt: "asc" },
+  });
+  expect(log.map(({ metadata }) => metadata)).toEqual([
+    { file: "respostas.csv", roundId: round.id },
+    { file: "respostas.pdf", teacherId: teachers[0]?.id },
+  ]);
+});
+
 test("exportação sem login leva ao login", async ({ page }) => {
   const { round } = await seedRound();
 

@@ -1,25 +1,41 @@
 import { Inbox } from "lucide-react";
 import type { Metadata } from "next";
 import { Alert } from "@/components/ui/alert";
+import { buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { formatDateTime } from "@/lib/format";
 import { countFailedPlatformEmails } from "@/modules/email/service";
 import { AdminSchoolForm } from "@/modules/schools/admin-school-form";
-import { RetryEmailsButton, ReviewActions } from "@/modules/schools/review-actions";
-import { listSchoolsForReview } from "@/modules/schools/service";
+import { RetryEmailsButton, SchoolActions } from "@/modules/schools/review-actions";
+import { listSchoolsForReview, type ReviewItem } from "@/modules/schools/service";
 
 export const metadata: Metadata = { title: "Administração", robots: { index: false } };
 
 const STATUS_LABELS: Record<string, string> = {
   APPROVED: "Aprovada",
   REJECTED: "Recusada",
+  SUSPENDED: "Suspensa",
 };
 
-export default async function AdminPage() {
+interface AdminPageProps {
+  searchParams: Promise<{ q?: string | string[] }>;
+}
+
+function reviewedDecisions({ status, isAdminSchool, isEmailConfirmed }: ReviewItem) {
+  if (status === "SUSPENDED") return ["reactivate" as const];
+  if (status === "APPROVED") return isAdminSchool ? [] : ["suspend" as const];
+  return isEmailConfirmed ? ["approve" as const] : [];
+}
+
+export default async function AdminPage({ searchParams }: AdminPageProps) {
   const admin = await requirePlatformAdmin();
+  const { q } = await searchParams;
+  const search = typeof q === "string" ? q.trim().slice(0, 100) : "";
 
   const [{ pending, reviewed }, failedEmails] = await Promise.all([
-    listSchoolsForReview(),
+    listSchoolsForReview(search),
     countFailedPlatformEmails(),
   ]);
 
@@ -62,8 +78,8 @@ export default async function AdminPage() {
       <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">
         <h2 className="text-2xl">Escolas aguardando aprovação</h2>
         <p className="text-muted mt-2 max-w-3xl leading-relaxed">
-          Quando uma escola pede acesso pela página de cadastro, ela aparece aqui e você recebe um
-          e-mail. Ao aprovar, o gestor é avisado e já pode entrar.
+          Quando uma escola pede acesso pela página de cadastro, ela aparece aqui. Você recebe um
+          e-mail assim que o gestor confirma o endereço dele, e só então pode aprovar.
         </p>
         {pending.length === 0 ? (
           <div className="bg-page text-muted mt-5 flex items-center gap-3 rounded-xl p-4">
@@ -85,43 +101,81 @@ export default async function AdminPage() {
                   <p className="text-muted mt-1 text-sm">
                     Solicitado em {formatDateTime(school.createdAt)}
                   </p>
+                  {!school.isEmailConfirmed && (
+                    <p className="mt-1 text-sm font-medium">
+                      Aguardando o gestor confirmar o e-mail.
+                    </p>
+                  )}
                 </div>
-                <ReviewActions schoolId={school.id} schoolName={school.name} />
+                <SchoolActions
+                  schoolId={school.id}
+                  schoolName={school.name}
+                  decisions={school.isEmailConfirmed ? ["approve", "reject"] : ["reject"]}
+                />
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      {reviewed.length > 0 && (
+      {(reviewed.length > 0 || search) && (
         <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">
-          <h2 className="text-2xl">Decisões recentes</h2>
-          <p className="text-muted mt-2 max-w-3xl leading-relaxed">
-            As últimas escolas aprovadas ou recusadas. Uma recusa feita por engano pode ser desfeita
-            aprovando a escola aqui.
-          </p>
-          <ul className="mt-3">
-            {reviewed.map((school) => (
-              <li
-                key={school.id}
-                className="border-line flex flex-wrap items-center justify-between gap-4 border-t py-4 first:border-t-0"
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2 className="text-2xl">Escolas analisadas</h2>
+            <form action="/admin" role="search" className="flex min-w-0 flex-[0_1_380px] gap-2">
+              <div className="min-w-0 flex-1">
+                <Label htmlFor="q" className="sr-only">
+                  Buscar por escola, gestor ou e-mail
+                </Label>
+                <Input
+                  id="q"
+                  name="q"
+                  type="search"
+                  placeholder="Escola, gestor ou e-mail"
+                  defaultValue={search}
+                />
+              </div>
+              <button
+                type="submit"
+                className={buttonVariants({ variant: "outline", className: "min-h-12" })}
               >
-                <div className="min-w-0 flex-[1_1_280px]">
-                  <p className="font-semibold">{school.name}</p>
-                  <p className="text-muted mt-1 wrap-break-word">{school.managerEmail}</p>
-                  <p className="text-muted mt-1 text-sm">
-                    {school.managerEmail === admin.userEmail
-                      ? "Sua escola, criada"
-                      : STATUS_LABELS[school.status]}
-                    {school.reviewedAt && ` em ${formatDateTime(school.reviewedAt)}`}
-                  </p>
-                </div>
-                {school.status === "REJECTED" && (
-                  <ReviewActions schoolId={school.id} schoolName={school.name} canReject={false} />
-                )}
-              </li>
-            ))}
-          </ul>
+                Buscar
+              </button>
+            </form>
+          </div>
+          <p className="text-muted mt-2 max-w-3xl leading-relaxed">
+            As 20 decisões mais recentes. Use a busca para achar outra escola. Suspender bloqueia o
+            gestor e os links do questionário, sem apagar nada, e pode ser desfeito.
+          </p>
+          {reviewed.length === 0 ? (
+            <p className="text-muted mt-5">Nenhuma escola encontrada nessa busca.</p>
+          ) : (
+            <ul className="mt-3">
+              {reviewed.map((school) => (
+                <li
+                  key={school.id}
+                  className="border-line flex flex-wrap items-center justify-between gap-4 border-t py-4 first:border-t-0"
+                >
+                  <div className="min-w-0 flex-[1_1_280px]">
+                    <p className="font-semibold">{school.name}</p>
+                    <p className="text-muted mt-1 wrap-break-word">{school.managerEmail}</p>
+                    <p className="text-muted mt-1 text-sm">
+                      {school.managerEmail === admin.userEmail
+                        ? "Sua escola, criada"
+                        : STATUS_LABELS[school.status]}
+                      {school.reviewedAt && ` em ${formatDateTime(school.reviewedAt)}`}
+                    </p>
+                  </div>
+                  <SchoolActions
+                    key={school.status}
+                    schoolId={school.id}
+                    schoolName={school.name}
+                    decisions={reviewedDecisions(school)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
     </div>

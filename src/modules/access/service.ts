@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import type { SchoolStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 
 export interface UserAccess {
   isPlatformAdmin: boolean;
-  school: { id: string; name: string; status: "PENDING" | "APPROVED" | "REJECTED" } | null;
+  school: { id: string; name: string; status: SchoolStatus } | null;
 }
 
 export async function getUserAccess(userId: string): Promise<UserAccess> {

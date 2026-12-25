@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { extractLink, readEmails } from "../support/emails";
 import { testDb } from "../support/factories";
 import { ADMIN_EMAIL } from "./accounts";
-import { expectNoAccessibilityViolations, signIn, signOut } from "./helpers";
+import { confirmEmail, expectNoAccessibilityViolations, signIn, signOut } from "./helpers";
 
 test.beforeEach(async () => {
   await testDb.rateLimit.deleteMany();
@@ -50,6 +50,7 @@ test("fluxo completo: cadastro, aprovação, professores, rodada, resposta e rel
   await page.getByLabel("Confirme a senha").fill(password);
   await page.getByRole("button", { name: "Solicitar acesso" }).click();
   await expect(page.getByText("Solicitação recebida.")).toBeVisible();
+  await confirmEmail(page, managerEmail);
 
   // 2. O administrador aprova.
   await signIn(page, ADMIN_EMAIL);

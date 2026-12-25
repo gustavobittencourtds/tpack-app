@@ -23,6 +23,10 @@ export async function consumeRateLimit(key: string, { max, windowSeconds }: Rate
   return (row?.count ?? 0) <= max;
 }
 
+export async function clearRateLimit(key: string) {
+  await db.rateLimit.deleteMany({ where: { key } });
+}
+
 export function getClientIp(headers: Headers) {
   // Na Vercel, o primeiro endereço de x-forwarded-for é definido pela própria plataforma.
   return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";

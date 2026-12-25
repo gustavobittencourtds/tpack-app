@@ -21,6 +21,9 @@ describe("endpoints liberados do Better Auth", () => {
     "/api/auth/sign-up/email",
     "/api/auth/sign-in/social",
     "/api/auth/list-sessions",
+    // A confirmação passa pela tela do sistema, que exige um clique.
+    "/api/auth/verify-email",
+    "/api/auth/send-verification-email",
     "/api/auth/callback/google",
     "/api/auth/reset-password/token/extra",
     "/api/auth//update-user",

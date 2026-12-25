@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { errorSummary } from "@/lib/errors";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { questionIdSchema } from "./schemas";
 import { giveConsent, saveAnswer, submitSurvey, type SurveyResult } from "./service";
@@ -15,9 +16,9 @@ async function guarded(operation: () => Promise<SurveyResult>): Promise<SurveyRe
       return { ok: false, reason: "rate_limited" };
     }
     return await operation();
-  } catch {
+  } catch (error) {
     // Nunca registra a resposta nem o link.
-    console.error("Falha em uma operação do questionário");
+    console.error("Falha em uma operação do questionário", errorSummary(error));
     throw new Error("Não foi possível concluir.");
   }
 }

@@ -19,7 +19,9 @@ export async function resetDatabase() {
   await testDb.$executeRaw`TRUNCATE "School", "User", "Verification", "RateLimit" CASCADE`;
 }
 
-async function createUser(overrides: { email?: string; isPlatformAdmin?: boolean } = {}) {
+async function createUser(
+  overrides: { email?: string; isPlatformAdmin?: boolean; emailVerified?: boolean } = {},
+) {
   const id = randomUUID();
   const user = await testDb.user.create({
     data: {
@@ -27,6 +29,7 @@ async function createUser(overrides: { email?: string; isPlatformAdmin?: boolean
       name: "Pessoa de Teste",
       email: overrides.email ?? `${id}@example.com`,
       isPlatformAdmin: overrides.isPlatformAdmin ?? false,
+      emailVerified: overrides.emailVerified ?? true,
     },
   });
   await testDb.account.create({
@@ -42,9 +45,17 @@ async function createUser(overrides: { email?: string; isPlatformAdmin?: boolean
 }
 
 export async function createManager(
-  overrides: { email?: string; schoolStatus?: SchoolStatus; schoolName?: string } = {},
+  overrides: {
+    email?: string;
+    schoolStatus?: SchoolStatus;
+    schoolName?: string;
+    emailVerified?: boolean;
+  } = {},
 ) {
-  const user = await createUser({ email: overrides.email });
+  const user = await createUser({
+    email: overrides.email,
+    emailVerified: overrides.emailVerified,
+  });
   const school = await testDb.school.create({
     data: {
       name: overrides.schoolName ?? "Escola de Teste",

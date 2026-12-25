@@ -6,6 +6,7 @@ export type InvitationLinkState =
   | { state: "invalid" }
   | { state: "replaced" }
   | { state: "cancelled" }
+  | { state: "suspended"; schoolName: string }
   | { state: "closed"; schoolName: string }
   | { state: "submitted"; schoolName: string }
   | {
@@ -23,7 +24,7 @@ export async function resolveInvitationLink(token: string): Promise<InvitationLi
   const invitation = await db.invitation.findUnique({
     where: { id: parsed.invitationId },
     include: {
-      round: { include: { school: { select: { name: true } } } },
+      round: { include: { school: { select: { name: true, status: true } } } },
       submissions: { select: { status: true } },
     },
   });
@@ -43,6 +44,7 @@ export async function resolveInvitationLink(token: string): Promise<InvitationLi
 
   if (status === "CANCELLED" || !invitation.teacherId) return { state: "cancelled" };
   if (status === "SUBMITTED") return { state: "submitted", schoolName };
+  if (invitation.round.school.status !== "APPROVED") return { state: "suspended", schoolName };
   if (effectiveRoundStatus(invitation.round) !== "OPEN") return { state: "closed", schoolName };
 
   return { state: "available", invitationId, schoolName, closesAt: invitation.round.closesAt };

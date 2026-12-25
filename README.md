@@ -42,7 +42,7 @@ O administrador aprova as escolas. Promova a sua conta com o comando abaixo, usa
 npm run admin:promote -- pessoa@example.com "Nome da pessoa"
 ```
 
-Se a conta ainda não existir, ela é criada sem senha. Defina a senha em "Esqueci a senha", na tela de login. Os administradores recebem um e-mail a cada nova solicitação.
+Se a conta ainda não existir, ela é criada sem senha. Defina a senha em "Esqueci a senha", na tela de login. Os administradores recebem um e-mail a cada nova solicitação confirmada pelo gestor.
 
 ## Comandos
 

@@ -5,11 +5,18 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { idleState, validationErrorState, type ActionState } from "@/lib/action-state";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
-import { AppError } from "@/lib/errors";
+import { AppError, errorSummary } from "@/lib/errors";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 import { retryFailedPlatformEmails } from "@/modules/email/service";
 import { registerSchoolSchema, schoolIdSchema, schoolNameSchema } from "./schemas";
-import { approveSchool, createAdminSchool, registerSchool, rejectSchool } from "./service";
+import {
+  approveSchool,
+  createAdminSchool,
+  reactivateSchool,
+  registerSchool,
+  rejectSchool,
+  suspendSchool,
+} from "./service";
 
 const REGISTER_RULE = { max: 5, windowSeconds: 60 * 60 };
 const GENERIC_ERROR = "Não foi possível concluir agora. Tente novamente.";
@@ -28,15 +35,16 @@ export async function registerSchoolAction(
 
   try {
     await registerSchool(parsed.data);
-  } catch {
-    console.error("Falha ao registrar uma escola");
+  } catch (error) {
+    console.error("Falha ao registrar uma escola", errorSummary(error));
     return { status: "error", message: GENERIC_ERROR };
   }
 
   return {
     status: "success",
+    // Vale para e-mail novo e já cadastrado, sem dizer qual é o caso.
     message:
-      "Solicitação recebida. Se estiver tudo certo, você receberá um e-mail assim que o acesso for analisado.",
+      "Solicitação recebida. Agora confira o seu e-mail, inclusive o spam, e siga a mensagem que enviamos.",
   };
 }
 
@@ -50,7 +58,7 @@ async function reviewAction(formData: FormData, review: typeof approveSchool, me
     await review(schoolId.data, admin.userId);
   } catch (error) {
     if (error instanceof AppError) return { status: "error", message: error.message } as const;
-    console.error("Falha ao analisar uma solicitação");
+    console.error("Falha ao analisar uma solicitação", errorSummary(error));
     return { status: "error", message: GENERIC_ERROR } as const;
   }
 
@@ -76,6 +84,20 @@ export async function rejectSchoolAction(
   return reviewAction(formData, rejectSchool, "Solicitação recusada. O gestor será avisado.");
 }
 
+export async function suspendSchoolAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return reviewAction(formData, suspendSchool, "Escola suspensa. O gestor será avisado.");
+}
+
+export async function reactivateSchoolAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return reviewAction(formData, reactivateSchool, "Escola reativada. O gestor será avisado.");
+}
+
 export async function createAdminSchoolAction(
   _previous: ActionState,
   formData: FormData,
@@ -92,7 +114,7 @@ export async function createAdminSchoolAction(
     await createAdminSchool(admin.userId, schoolName.data);
   } catch (error) {
     if (error instanceof AppError) return { status: "error", message: error.message };
-    console.error("Falha ao criar a escola do administrador");
+    console.error("Falha ao criar a escola do administrador", errorSummary(error));
     return { status: "error", message: GENERIC_ERROR };
   }
 

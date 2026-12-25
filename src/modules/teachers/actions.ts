@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { validationErrorState, type ActionState } from "@/lib/action-state";
 import { requireManager } from "@/lib/auth/guards";
-import { AppError } from "@/lib/errors";
+import { AppError, errorSummary } from "@/lib/errors";
 import { decodeCsv, MAX_CSV_BYTES, parseTeacherCsv, type ParsedCsv } from "./csv";
 import { teacherIdSchema, teacherSchema } from "./schemas";
 import {
@@ -31,7 +31,7 @@ function toErrorState(error: unknown): ActionState {
         }
       : { status: "error", message: error.message };
   }
-  console.error("Falha em uma operação de professores");
+  console.error("Falha em uma operação de professores", errorSummary(error));
   return { status: "error", message: GENERIC_ERROR };
 }
 
@@ -137,8 +137,8 @@ export async function previewImportAction(
       status: "ready",
       preview: await previewTeacherImport(manager.schoolId, csv.rows),
     };
-  } catch {
-    console.error("Falha ao gerar a prévia da importação");
+  } catch (error) {
+    console.error("Falha ao gerar a prévia da importação", errorSummary(error));
     return { status: "error", message: GENERIC_ERROR };
   }
 }
@@ -162,8 +162,8 @@ export async function confirmImportAction(
     const result = await importTeachers(manager.schoolId, manager.userId, csv.rows);
     revalidatePath("/professores");
     return { status: "done", ...result };
-  } catch {
-    console.error("Falha ao importar professores");
+  } catch (error) {
+    console.error("Falha ao importar professores", errorSummary(error));
     return { status: "error", message: GENERIC_ERROR };
   }
 }

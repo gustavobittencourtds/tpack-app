@@ -48,6 +48,13 @@ export default async function SurveyPage({ params }: SurveyPageProps) {
           Este convite não está mais ativo. Em caso de dúvida, fale com a sua escola.
         </Message>
       );
+    case "suspended":
+      return (
+        <Message title="Questionário pausado">
+          O questionário de {link.schoolName} não está recebendo respostas no momento. Em caso de
+          dúvida, fale com a sua escola.
+        </Message>
+      );
     case "closed":
       return (
         <Message title="Prazo encerrado">

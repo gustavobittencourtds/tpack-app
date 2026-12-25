@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { extractLink, readEmails } from "../support/emails";
-import { createManager, testDb } from "../support/factories";
+import { createManager, createOpenInvitation, testDb } from "../support/factories";
 import { ADMIN_EMAIL, MANAGER_EMAIL, TEST_PASSWORD } from "./accounts";
-import { expectNoAccessibilityViolations, signIn, signOut } from "./helpers";
+import { confirmEmail, expectNoAccessibilityViolations, signIn, signOut } from "./helpers";
+import { createInvitationToken } from "@/modules/invitations/token";
 
 const PASSWORD = "uma-senha-segura-123";
 const NEW_PASSWORD = "uma-nova-senha-segura-456";
@@ -43,6 +44,13 @@ test("cadastro, aprovação e primeiro acesso", async ({ page }, info) => {
   await submitRegistration(page, account);
   await expect(page.getByText(successMessage)).toBeVisible();
 
+  // Sem confirmar o e-mail, não entra.
+  await signIn(page, account.email, PASSWORD);
+  await expect(page.getByText("Falta confirmar o seu e-mail.")).toBeVisible();
+  await expect(page).toHaveURL(/\/entrar$/);
+
+  await confirmEmail(page, account.email);
+  await expectNoAccessibilityViolations(page);
   await signIn(page, account.email, PASSWORD);
   await expect(page).toHaveURL(/\/aguardando-aprovacao$/);
   await signOut(page);
@@ -58,21 +66,25 @@ test("cadastro, aprovação e primeiro acesso", async ({ page }, info) => {
   await signOut(page);
 
   await expect
-    .poll(() => readEmails().filter((email) => email.to === account.email).length)
-    .toBe(1);
-  const email = readEmails().find((item) => item.to === account.email);
-  expect(email?.subject).toContain("aprovado");
+    .poll(
+      () =>
+        readEmails()
+          .filter((email) => email.to === account.email)
+          .at(-1)?.subject,
+    )
+    .toContain("aprovado");
 
   await signIn(page, account.email, PASSWORD);
   await expect(page).toHaveURL(/\/painel$/);
   await expect(page.getByText(account.schoolName)).toBeVisible();
 });
 
-test("o administrador é avisado de cada solicitação", async ({ page }, info) => {
+test("o administrador é avisado de cada solicitação confirmada", async ({ page }, info) => {
   const account = unique("aviso", info.project.name);
 
   await submitRegistration(page, account);
   await expect(page.getByText(successMessage)).toBeVisible();
+  await confirmEmail(page, account.email);
 
   await expect
     .poll(() => readEmails().some((email) => email.text.includes(account.schoolName)))
@@ -88,6 +100,7 @@ test("recusar pede confirmação e o gestor continua sem acesso", async ({ page 
   const account = unique("recusada", info.project.name);
   await submitRegistration(page, account);
   await expect(page.getByText(successMessage)).toBeVisible();
+  await confirmEmail(page, account.email);
 
   await signIn(page, ADMIN_EMAIL);
   await page.getByRole("button", { name: `Recusar ${account.schoolName}` }).click();
@@ -107,6 +120,73 @@ test("recusar pede confirmação e o gestor continua sem acesso", async ({ page 
 
   await page.goto("/painel");
   await expect(page).toHaveURL(/\/aguardando-aprovacao$/);
+});
+
+test("sem a confirmação do e-mail, o administrador não consegue aprovar", async ({
+  page,
+}, info) => {
+  const account = unique("sem-confirmar", info.project.name);
+  await submitRegistration(page, account);
+  await expect(page.getByText(successMessage)).toBeVisible();
+
+  await signIn(page, ADMIN_EMAIL);
+  const item = page.getByRole("listitem").filter({ hasText: account.schoolName });
+  await expect(item.getByText("Aguardando o gestor confirmar o e-mail.")).toBeVisible();
+  await expect(item.getByRole("button", { name: "Recusar" })).toBeVisible();
+  await expect(item.getByRole("button", { name: "Aprovar" })).toHaveCount(0);
+});
+
+test("um link de confirmação inválido explica o que fazer", async ({ page }) => {
+  await page.goto("/confirmar-email");
+  await expect(page.getByText("Este link não é válido.")).toBeVisible();
+
+  await page.goto("/confirmar-email?token=adulterado");
+  await page.getByRole("button", { name: "Confirmar e-mail" }).click();
+  await expect(page.getByText("Este link não é válido ou já expirou.")).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+});
+
+test("suspender bloqueia o gestor e o questionário, e reativar libera", async ({
+  page,
+  browser,
+}, info) => {
+  const { schoolName } = unique("suspensa", info.project.name);
+  const { user, password, invitation } = await createOpenInvitation({ schoolName });
+  const surveyUrl = `/q/${createInvitationToken(invitation.id, 1)}`;
+  const managerContext = await browser.newContext({ ...info.project.use });
+  const manager = await managerContext.newPage();
+  await signIn(manager, user.email, password);
+  await expect(manager).toHaveURL(/\/painel$/);
+
+  await signIn(page, ADMIN_EMAIL);
+  await expect(page).toHaveURL(/\/admin$/);
+  // A escola criada direto no banco não tem data de análise e pode estar fora das mais recentes.
+  await page.getByLabel("Buscar por escola, gestor ou e-mail").fill(schoolName);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await page.getByRole("button", { name: `Suspender ${schoolName}` }).click();
+  await expect(page.getByText("Nada é apagado.", { exact: false })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.getByRole("button", { name: `Suspender ${schoolName}` }).click();
+  await page.getByRole("button", { name: `Confirmar suspensão de ${schoolName}` }).click();
+  const item = page.getByRole("listitem").filter({ hasText: schoolName });
+  await expect(item.getByText("Suspensa em")).toBeVisible();
+
+  // A sessão já aberta perde o acesso na navegação seguinte.
+  await manager.goto("/professores");
+  await expect(manager).toHaveURL(/\/aguardando-aprovacao$/);
+  await expect(manager.getByRole("heading", { name: "Acesso suspenso" })).toBeVisible();
+  await expectNoAccessibilityViolations(manager);
+  await manager.goto(surveyUrl);
+  await expect(manager.getByRole("heading", { name: "Questionário pausado" })).toBeVisible();
+
+  await page.getByRole("button", { name: `Reativar ${schoolName}` }).click();
+  await expect(item.getByText("Aprovada em")).toBeVisible();
+  await manager.goto("/painel");
+  await expect(manager).toHaveURL(/\/painel$/);
+  await manager.goto(surveyUrl);
+  await expect(manager.getByRole("button", { name: "Aceito e quero começar" })).toBeVisible();
+  await managerContext.close();
 });
 
 test("o formulário de cadastro mostra os erros e mantém o que foi digitado", async ({ page }) => {
@@ -143,6 +223,7 @@ test("recuperação de senha pelo link enviado por e-mail", async ({ page }, inf
   await page.getByLabel("E-mail").fill(email);
   await page.getByRole("button", { name: "Enviar link" }).click();
   await expect(page.getByText("Se este e-mail estiver cadastrado")).toBeVisible();
+  await expect(page.getByText("Procure no spam")).toBeVisible();
 
   await expect.poll(() => readEmails().filter((item) => item.to === email).length).toBe(1);
   const message = readEmails().find((item) => item.to === email);

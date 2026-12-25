@@ -11,6 +11,7 @@ enum SchoolStatus {
   PENDING
   APPROVED
   REJECTED
+  SUSPENDED
 }
 
 enum MemberRole {
@@ -25,6 +26,8 @@ enum EmailType {
   ROUND_INVITATION
   ROUND_REMINDER
   SURVEY_CONFIRMATION
+  SCHOOL_SUSPENDED
+  SCHOOL_REACTIVATED
 }
 
 enum SectionKind {

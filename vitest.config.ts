@@ -25,6 +25,7 @@ export default defineConfig({
           name: "integration",
           include: ["src/**/*.integration.test.ts"],
           globalSetup: ["tests/support/vitest-global-setup.ts"],
+          setupFiles: ["tests/support/vitest-background.ts"],
           // Os testes compartilham o mesmo banco e limpam as tabelas entre si.
           fileParallelism: false,
           testTimeout: 20_000,

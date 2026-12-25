@@ -18,7 +18,7 @@ const LINKS = [
 const HOME_LABELS: Record<string, string> = {
   "/painel": "Ir para o painel",
   "/admin": "Ir para a administração",
-  "/aguardando-aprovacao": "Ver minha solicitação",
+  "/aguardando-aprovacao": "Ver a situação do acesso",
 };
 
 interface PublicHeaderProps {

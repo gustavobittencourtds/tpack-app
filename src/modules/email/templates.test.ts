@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatScaleValue,
+  renderEmailConfirmation,
   renderOutboxEmail,
   renderPasswordResetEmail,
   renderSurveyConfirmationEmail,
@@ -31,6 +32,24 @@ describe("modelos de e-mail", () => {
 
     expect(email.text).toContain(url);
     expect(email.html).toContain("Redefinir senha");
+  });
+
+  it("inclui o link de confirmação e o que fazer se não foi a pessoa que pediu", () => {
+    const url = "https://example.com/confirmar-email?token=abc";
+    const email = renderEmailConfirmation(url);
+
+    expect(email.text).toContain(url);
+    expect(email.text).toContain("Se não foi você, ignore");
+  });
+
+  it("explica o que a suspensão bloqueia e que nada foi apagado", () => {
+    const email = renderOutboxEmail({
+      type: "SCHOOL_SUSPENDED",
+      payload: { schoolName: "Escola A" },
+    });
+
+    expect(email.text).toContain("Escola A foi suspenso");
+    expect(email.text).toContain("continuam guardados");
   });
 
   it("inclui a cópia das respostas na confirmação, escapando o comentário", () => {

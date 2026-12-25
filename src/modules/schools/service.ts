@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type SchoolStatus } from "@/generated/prisma/client";
+import { auth } from "@/lib/auth/auth";
+import { runInBackground } from "@/lib/background";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { AppError } from "@/lib/errors";
+import { AppError, errorSummary } from "@/lib/errors";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { deliverInBackground, enqueueEmail } from "@/modules/email/service";
+import type { OutboxEmail } from "@/modules/email/templates";
 import type { RegisterSchoolInput } from "./schemas";
 
 const REVIEW_HISTORY_SIZE = 20;
@@ -33,9 +36,20 @@ async function notifyExistingAccount(email: string) {
   deliverInBackground([id]);
 }
 
+function requestEmailConfirmation(email: string) {
+  runInBackground(
+    auth.api
+      .sendVerificationEmail({ body: { email } })
+      .catch((error: unknown) =>
+        console.error("Falha ao pedir a confirmação do e-mail", errorSummary(error)),
+      ),
+  );
+}
+
 /**
- * Cria a escola pendente, o gestor e o aviso aos administradores em uma só transação. O resultado
- * é o mesmo para e-mail novo ou já cadastrado, para o cadastro não revelar quem tem conta.
+ * Cria a escola pendente e o gestor em uma só transação. Os administradores só são avisados quando o
+ * gestor confirma o e-mail. O resultado é o mesmo para e-mail novo ou já cadastrado, para o
+ * cadastro não revelar quem tem conta.
  */
 export async function registerSchool(input: RegisterSchoolInput) {
   // Calculado antes da busca, para o tempo de resposta também não revelar.
@@ -51,7 +65,7 @@ export async function registerSchool(input: RegisterSchoolInput) {
   }
 
   try {
-    const emailIds = await db.$transaction(async (tx) => {
+    await db.$transaction(async (tx) => {
       const userId = randomUUID();
       await tx.user.create({ data: { id: userId, name: input.name, email: input.email } });
       await tx.account.create({
@@ -69,27 +83,8 @@ export async function registerSchool(input: RegisterSchoolInput) {
       await tx.auditLog.create({
         data: { action: "SCHOOL_REQUESTED", actorUserId: userId, schoolId: school.id },
       });
-
-      const admins = await tx.user.findMany({
-        where: { isPlatformAdmin: true },
-        select: { email: true },
-      });
-      return Promise.all(
-        admins.map((admin) =>
-          enqueueEmail(tx, {
-            type: "NEW_SCHOOL_REQUEST",
-            recipient: admin.email,
-            payload: {
-              schoolName: input.schoolName,
-              managerName: input.name,
-              managerEmail: input.email,
-              reviewUrl: `${env.APP_URL}/admin`,
-            },
-          }),
-        ),
-      );
     });
-    deliverInBackground(emailIds);
+    requestEmailConfirmation(input.email);
   } catch (error) {
     // Dois cadastros simultâneos com o mesmo e-mail.
     if (!isUniqueViolation(error)) throw error;
@@ -139,14 +134,18 @@ export async function renameSchool(schoolId: string, name: string) {
   await db.school.update({ where: { id: schoolId }, data: { name } });
 }
 
-function toReviewItem(school: {
-  id: string;
-  name: string;
-  status: string;
-  createdAt: Date;
-  reviewedAt: Date | null;
-  members: { user: { name: string; email: string } }[];
-}) {
+type SchoolForReview = Prisma.SchoolGetPayload<{ include: typeof reviewInclude }>;
+
+const reviewInclude = {
+  members: {
+    select: {
+      user: { select: { name: true, email: true, emailVerified: true, isPlatformAdmin: true } },
+    },
+    take: 1,
+  },
+} as const satisfies Prisma.SchoolInclude;
+
+function toReviewItem(school: SchoolForReview) {
   const manager = school.members[0]?.user;
   return {
     id: school.id,
@@ -156,83 +155,123 @@ function toReviewItem(school: {
     reviewedAt: school.reviewedAt,
     managerName: manager?.name ?? "",
     managerEmail: manager?.email ?? "",
+    isEmailConfirmed: manager?.emailVerified ?? false,
+    isAdminSchool: manager?.isPlatformAdmin ?? false,
   };
 }
 
-export async function listSchoolsForReview() {
-  const include = {
-    members: { select: { user: { select: { name: true, email: true } } }, take: 1 },
-  } as const;
+export type ReviewItem = ReturnType<typeof toReviewItem>;
+
+export async function listSchoolsForReview(search = "") {
+  const contains = { contains: search, mode: "insensitive" } as const;
 
   const [pending, reviewed] = await Promise.all([
     db.school.findMany({
       where: { status: "PENDING" },
       orderBy: { createdAt: "asc" },
-      include,
+      include: reviewInclude,
     }),
     db.school.findMany({
-      where: { status: { not: "PENDING" } },
+      where: {
+        status: { not: "PENDING" },
+        ...(search && {
+          OR: [
+            { name: contains },
+            { members: { some: { user: { OR: [{ name: contains }, { email: contains }] } } } },
+          ],
+        }),
+      },
       // No Postgres, datas vazias viriam primeiro e tirariam as decisões recentes da lista.
       orderBy: { reviewedAt: { sort: "desc", nulls: "last" } },
       take: REVIEW_HISTORY_SIZE,
-      include,
+      include: reviewInclude,
     }),
   ]);
 
   return { pending: pending.map(toReviewItem), reviewed: reviewed.map(toReviewItem) };
 }
 
-async function applyReview(
-  schoolId: string,
-  reviewerId: string,
-  decision: "APPROVED" | "REJECTED",
-) {
-  // Só uma decisão vence, mesmo com duas abas abertas. Recusar não desfaz uma aprovação.
-  const allowedFrom = decision === "APPROVED" ? ["PENDING", "REJECTED"] : ["PENDING"];
+type Decision = "APPROVE" | "REJECT" | "SUSPEND" | "REACTIVATE";
+
+interface DecisionRule {
+  /** Só uma decisão vence, mesmo com duas abas abertas. Recusar não desfaz uma aprovação. */
+  from: SchoolStatus[];
+  to: SchoolStatus;
+  action: string;
+  email: (schoolName: string) => OutboxEmail;
+}
+
+const loginUrl = `${env.APP_URL}/entrar`;
+
+const DECISIONS: Record<Decision, DecisionRule> = {
+  APPROVE: {
+    from: ["PENDING", "REJECTED"],
+    to: "APPROVED",
+    action: "SCHOOL_APPROVED",
+    email: (schoolName) => ({ type: "SCHOOL_APPROVED", payload: { schoolName, loginUrl } }),
+  },
+  REJECT: {
+    from: ["PENDING"],
+    to: "REJECTED",
+    action: "SCHOOL_REJECTED",
+    email: (schoolName) => ({ type: "SCHOOL_REJECTED", payload: { schoolName } }),
+  },
+  SUSPEND: {
+    from: ["APPROVED"],
+    to: "SUSPENDED",
+    action: "SCHOOL_SUSPENDED",
+    email: (schoolName) => ({ type: "SCHOOL_SUSPENDED", payload: { schoolName } }),
+  },
+  REACTIVATE: {
+    from: ["SUSPENDED"],
+    to: "APPROVED",
+    action: "SCHOOL_REACTIVATED",
+    email: (schoolName) => ({ type: "SCHOOL_REACTIVATED", payload: { schoolName, loginUrl } }),
+  },
+};
+
+async function applyDecision(schoolId: string, reviewerId: string, decision: Decision) {
+  const { from, to, action, email } = DECISIONS[decision];
 
   const emailIds = await db.$transaction(async (tx) => {
     const { count } = await tx.school.updateMany({
-      where: {
-        id: schoolId,
-        status: { in: allowedFrom as ("PENDING" | "REJECTED")[] },
-      },
-      data: { status: decision, reviewedAt: new Date(), reviewedById: reviewerId },
+      where: { id: schoolId, status: { in: from } },
+      data: { status: to, reviewedAt: new Date(), reviewedById: reviewerId },
     });
     if (count === 0) {
-      throw new AppError("SCHOOL_NOT_REVIEWABLE", "Esta solicitação já foi analisada.");
+      throw new AppError("SCHOOL_NOT_REVIEWABLE", "A situação desta escola já mudou.");
     }
 
     const school = await tx.school.findUniqueOrThrow({
       where: { id: schoolId },
-      select: { name: true, members: { select: { user: { select: { email: true } } } } },
-    });
-    await tx.auditLog.create({
-      data: {
-        action: decision === "APPROVED" ? "SCHOOL_APPROVED" : "SCHOOL_REJECTED",
-        actorUserId: reviewerId,
-        schoolId,
+      select: {
+        name: true,
+        members: {
+          select: {
+            user: { select: { email: true, emailVerified: true, isPlatformAdmin: true } },
+          },
+        },
       },
     });
+    const users = school.members.map(({ user }) => user);
 
+    // Os erros abaixo desfazem a transação, inclusive a mudança acima.
+    if (decision === "APPROVE" && users.some((user) => !user.emailVerified)) {
+      throw new AppError("EMAIL_NOT_CONFIRMED", "O gestor ainda não confirmou o e-mail.");
+    }
+    if (decision === "SUSPEND" && users.some((user) => user.isPlatformAdmin)) {
+      throw new AppError("ADMIN_SCHOOL", "A escola de um administrador não pode ser suspensa.");
+    }
+
+    await tx.auditLog.create({ data: { action, actorUserId: reviewerId, schoolId } });
+
+    // Sem a confirmação, o endereço pode ser de outra pessoa, que não pediu nada.
     return Promise.all(
-      school.members.map(({ user }) =>
-        enqueueEmail(
-          tx,
-          decision === "APPROVED"
-            ? {
-                type: "SCHOOL_APPROVED",
-                recipient: user.email,
-                schoolId,
-                payload: { schoolName: school.name, loginUrl: `${env.APP_URL}/entrar` },
-              }
-            : {
-                type: "SCHOOL_REJECTED",
-                recipient: user.email,
-                schoolId,
-                payload: { schoolName: school.name },
-              },
+      users
+        .filter((user) => user.emailVerified)
+        .map((user) =>
+          enqueueEmail(tx, { ...email(school.name), recipient: user.email, schoolId }),
         ),
-      ),
     );
   });
 
@@ -240,9 +279,18 @@ async function applyReview(
 }
 
 export function approveSchool(schoolId: string, reviewerId: string) {
-  return applyReview(schoolId, reviewerId, "APPROVED");
+  return applyDecision(schoolId, reviewerId, "APPROVE");
 }
 
 export function rejectSchool(schoolId: string, reviewerId: string) {
-  return applyReview(schoolId, reviewerId, "REJECTED");
+  return applyDecision(schoolId, reviewerId, "REJECT");
+}
+
+/** Bloqueia o gestor e os links do questionário, sem apagar nada. */
+export function suspendSchool(schoolId: string, reviewerId: string) {
+  return applyDecision(schoolId, reviewerId, "SUSPEND");
+}
+
+export function reactivateSchool(schoolId: string, reviewerId: string) {
+  return applyDecision(schoolId, reviewerId, "REACTIVATE");
 }

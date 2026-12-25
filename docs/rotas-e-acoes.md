@@ -7,9 +7,9 @@ A v2 não tem uma API REST como a v1. As telas chamam o servidor por **server ac
 - **Acesso primeiro:** a primeira linha de cada action ou rota confere quem chamou. Gestor usa `requireManager()`, administrador usa `requirePlatformAdmin()`, e o questionário confere o link assinado.
 - **Escola vem da sessão:** o `schoolId` vem sempre de `requireManager()`. Nenhuma action aceita um id de escola vindo do navegador.
 - **Validação:** toda entrada passa pelo Zod antes do service. Ids aceitam até 64 caracteres.
-- **Erros:** um `AppError` vira a mensagem dele na tela. Qualquer outro erro vira "Não foi possível concluir agora. Tente novamente.", e o log não registra respostas, links nem senhas.
+- **Erros:** um `AppError` vira a mensagem dele na tela. Qualquer outro erro vira "Não foi possível concluir agora. Tente novamente.", e o log registra só o tipo, o código e o lugar do erro (`errorSummary`), sem a mensagem, que pode trazer dados pessoais.
 - **Formato:** as actions de formulário recebem `(estadoAnterior, formData)` e devolvem um `ActionState` (`idle`, `success` ou `error` com `fieldErrors`), definido em `src/lib/action-state.ts`. Algumas terminam com `redirect()`.
-- **Origem:** o Next.js só aceita server actions chamadas pelo próprio site. As rotas de exportação são `GET`, sem efeito colateral.
+- **Origem:** o Next.js só aceita server actions chamadas pelo próprio site. As rotas de exportação são `GET` e só gravam o registro de quem baixou.
 
 ## Rotas
 
@@ -22,11 +22,11 @@ A v2 não tem uma API REST como a v1. As telas chamam o servidor por **server ac
 | `GET`         | `/professores/[id]/exportar/respostas.csv` | Gestor da escola do professor | Histórico do professor em todas as rodadas.                              |
 | `GET`         | `/professores/[id]/exportar/respostas.pdf` | Gestor da escola do professor | O mesmo histórico, em PDF.                                               |
 
-As rotas de exportação devolvem `404` para id inválido, arquivo desconhecido ou rodada e professor de outra escola, e mandam para `/entrar` quem não entrou. Os arquivos saem com `Cache-Control: private, no-store`, porque têm dados pessoais.
+As rotas de exportação devolvem `404` para id inválido, arquivo desconhecido ou rodada e professor de outra escola, e mandam para `/entrar` quem não entrou. Os arquivos saem com `Cache-Control: private, no-store`, porque têm dados pessoais. Cada arquivo entregue grava `DATA_EXPORTED` em `AuditLog`.
 
 ### Endpoints do Better Auth
 
-A rota `/api/auth/*` só repassa os endpoints da lista em `src/lib/auth/allowed-paths.ts`. Os demais, como troca de e-mail, edição do usuário, exclusão de conta, login social e gestão de sessões, devolvem `404`, porque pulariam as regras do sistema.
+A rota `/api/auth/*` só repassa os endpoints da lista em `src/lib/auth/allowed-paths.ts`. Os demais, como confirmação e troca de e-mail, edição do usuário, exclusão de conta, login social e gestão de sessões, devolvem `404`, porque pulariam as regras do sistema.
 
 | Endpoint                       | Usado em                                    | Limite               |
 | ------------------------------ | ------------------------------------------- | -------------------- |
@@ -39,19 +39,27 @@ A rota `/api/auth/*` só repassa os endpoints da lista em `src/lib/auth/allowed-
 | `GET /reset-password/[token]`  | Link do e-mail de redefinição               | 100 por minuto       |
 | `GET /ok`, `GET /error`        | Verificação e erros internos do Better Auth | 100 por minuto       |
 
-Os limites valem por endereço IP e ficam no banco, na tabela `RateLimit`. O cadastro pelo Better Auth fica fechado: escola e gestor são criados juntos por `registerSchoolAction`.
+Os limites da tabela valem por endereço IP e ficam no banco, na tabela `RateLimit`. O login tem mais um, por conta: 10 tentativas a cada 15 minutos para o mesmo e-mail, com ou sem cadastro. Entrar ou redefinir a senha zera a contagem. O cadastro pelo Better Auth fica fechado: escola e gestor são criados juntos por `registerSchoolAction`.
 
 ## Server actions
 
 ### Escolas e administração (`src/modules/schools/actions.ts`)
 
-| Action                    | Quem pode                | Recebe                                            | O que faz                                                                                                                                     |
-| ------------------------- | ------------------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registerSchoolAction`    | Qualquer pessoa          | Nome da escola, nome, e-mail, senha e confirmação | Cria a escola pendente e o gestor, e avisa os administradores. Responde igual para e-mail novo ou já cadastrado. Limite de 5 por hora por IP. |
-| `approveSchoolAction`     | Administrador            | `schoolId`                                        | Aprova uma escola pendente ou recusada e avisa o gestor por e-mail.                                                                           |
-| `rejectSchoolAction`      | Administrador            | `schoolId`                                        | Recusa uma escola pendente e avisa o gestor.                                                                                                  |
-| `createAdminSchoolAction` | Administrador sem escola | Nome da escola                                    | Cria a escola do administrador, já aprovada, e leva ao painel.                                                                                |
-| `retryEmailsAction`       | Administrador            | Nada                                              | Tenta enviar de novo os e-mails da plataforma que falharam.                                                                                   |
+| Action                    | Quem pode                | Recebe                                            | O que faz                                                                                                                                                  |
+| ------------------------- | ------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registerSchoolAction`    | Qualquer pessoa          | Nome da escola, nome, e-mail, senha e confirmação | Cria a escola pendente e o gestor, e envia o link de confirmação do e-mail. Responde igual para e-mail novo ou já cadastrado. Limite de 5 por hora por IP. |
+| `approveSchoolAction`     | Administrador            | `schoolId`                                        | Aprova uma escola pendente ou recusada e avisa o gestor. Exige o e-mail do gestor confirmado.                                                              |
+| `rejectSchoolAction`      | Administrador            | `schoolId`                                        | Recusa uma escola pendente e avisa o gestor.                                                                                                               |
+| `suspendSchoolAction`     | Administrador            | `schoolId`                                        | Suspende uma escola aprovada, menos a de um administrador, e avisa o gestor.                                                                               |
+| `reactivateSchoolAction`  | Administrador            | `schoolId`                                        | Reativa uma escola suspensa e avisa o gestor.                                                                                                              |
+| `createAdminSchoolAction` | Administrador sem escola | Nome da escola                                    | Cria a escola do administrador, já aprovada, e leva ao painel.                                                                                             |
+| `retryEmailsAction`       | Administrador            | Nada                                              | Tenta enviar de novo os e-mails da plataforma que falharam.                                                                                                |
+
+### Confirmação de e-mail (`src/modules/auth/actions.ts`)
+
+| Action               | Quem pode                 | Recebe         | O que faz                                                                                                                                                 |
+| -------------------- | ------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirmEmailAction` | Quem tem o link do e-mail | Token assinado | Confirma o e-mail. Na primeira vez, avisa os administradores se a escola estiver pendente. O link vale por 24 horas, e cada e-mail recebe até 3 por hora. |
 
 ### Conta (`src/modules/account/actions.ts`)
 
@@ -97,7 +105,7 @@ Estas actions são públicas. O acesso vem só do link assinado, `/q/<convite>.<
 | `saveAnswerAction`   | Token, id da questão e valor | Salva uma resposta: de 1,0 a 5,0 em décimos, ou o comentário.                           |
 | `submitSurveyAction` | Token                        | Envia as respostas, que ficam travadas, e manda a confirmação com a cópia ao professor. |
 
-Os motivos de falha são `unavailable` (link inválido, trocado, cancelado ou rodada encerrada), `rate_limited`, `consent_required`, `invalid_answer` e `incomplete`. O limite é de 600 chamadas por minuto por IP e 240 respostas salvas por minuto por convite.
+Os motivos de falha são `unavailable` (link inválido, trocado, cancelado, rodada encerrada ou escola suspensa), `rate_limited`, `consent_required`, `invalid_answer` e `incomplete`. O limite é de 600 chamadas por minuto por IP e 240 respostas salvas por minuto por convite.
 
 ## Como criar uma nova
 

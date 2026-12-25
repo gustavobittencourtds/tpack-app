@@ -7,7 +7,13 @@ import {
 } from "@tests/support/factories";
 import { idleState } from "@/lib/action-state";
 import { auth } from "@/lib/auth/auth";
-import { approveSchoolAction, registerSchoolAction, rejectSchoolAction } from "./actions";
+import {
+  approveSchoolAction,
+  reactivateSchoolAction,
+  registerSchoolAction,
+  rejectSchoolAction,
+  suspendSchoolAction,
+} from "./actions";
 
 const request = vi.hoisted(() => ({ headers: new Headers() }));
 
@@ -110,8 +116,40 @@ describe("permissões da análise de solicitações", () => {
 
     await expect(rejectSchoolAction(idleState, data)).resolves.toEqual({
       status: "error",
-      message: "Esta solicitação já foi analisada.",
+      message: "A situação desta escola já mudou.",
     });
+  });
+});
+
+describe("permissões da suspensão", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    request.headers = new Headers();
+  });
+
+  it("só o administrador suspende e reativa", async () => {
+    const { school } = await createManager();
+    const data = formData({ schoolId: school.id });
+    const status = async () =>
+      (await testDb.school.findUniqueOrThrow({ where: { id: school.id } })).status;
+
+    await expect(suspendSchoolAction(idleState, data)).rejects.toThrow("NEXT_REDIRECT");
+
+    const other = await createManager();
+    await signInAs(other.user.email, other.password);
+    await expect(suspendSchoolAction(idleState, data)).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK");
+    expect(await status()).toBe("APPROVED");
+
+    const admin = await createPlatformAdmin();
+    await signInAs(admin.user.email, admin.password);
+    expect((await suspendSchoolAction(idleState, data)).status).toBe("success");
+    expect(await status()).toBe("SUSPENDED");
+
+    await signInAs(other.user.email, other.password);
+    await expect(reactivateSchoolAction(idleState, data)).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK",
+    );
+    expect(await status()).toBe("SUSPENDED");
   });
 });
 

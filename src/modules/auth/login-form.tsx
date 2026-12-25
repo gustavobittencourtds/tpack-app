@@ -11,6 +11,17 @@ import { authClient } from "./client";
 
 const TOO_MANY_REQUESTS = 429;
 
+function errorMessage({ status, code }: { status: number; code?: string }) {
+  if (status === TOO_MANY_REQUESTS) {
+    return "Muitas tentativas. Aguarde alguns minutos ou redefina a senha.";
+  }
+  // Só aparece com a senha certa, então não revela a outra pessoa que a conta existe.
+  if (code === "EMAIL_NOT_VERIFIED") {
+    return "Falta confirmar o seu e-mail. Abra o link que enviamos para ele e confira também o spam.";
+  }
+  return "E-mail ou senha incorretos.";
+}
+
 export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +44,7 @@ export function LoginForm() {
       });
 
       if (result.error) {
-        setError(
-          result.error.status === TOO_MANY_REQUESTS
-            ? "Muitas tentativas. Aguarde um minuto e tente de novo."
-            : "E-mail ou senha incorretos.",
-        );
+        setError(errorMessage(result.error));
         return;
       }
 

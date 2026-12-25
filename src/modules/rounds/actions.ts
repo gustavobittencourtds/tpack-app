@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { validationErrorState, type ActionState } from "@/lib/action-state";
 import { requireManager } from "@/lib/auth/guards";
-import { AppError } from "@/lib/errors";
+import { AppError, errorSummary } from "@/lib/errors";
 import { deadlineSchema, idListSchema, idSchema, roundSchema } from "./schemas";
 import {
   addTeachersToRound,
@@ -23,7 +23,7 @@ const GENERIC_ERROR = "Não foi possível concluir agora. Tente novamente.";
 
 function toErrorState(error: unknown): ActionState {
   if (error instanceof AppError) return { status: "error", message: error.message };
-  console.error("Falha em uma operação de rodadas");
+  console.error("Falha em uma operação de rodadas", errorSummary(error));
   return { status: "error", message: GENERIC_ERROR };
 }
 
@@ -98,8 +98,8 @@ export async function processEmailsAction(roundId: string): Promise<EmailProgres
 
   try {
     return await processRoundEmails(manager.schoolId, id.data);
-  } catch {
-    console.error("Falha ao processar os e-mails de uma rodada");
+  } catch (error) {
+    console.error("Falha ao processar os e-mails de uma rodada", errorSummary(error));
     return null;
   }
 }

@@ -5,6 +5,8 @@ export type OutboxEmail =
     }
   | { type: "SCHOOL_APPROVED"; payload: { schoolName: string; loginUrl: string } }
   | { type: "SCHOOL_REJECTED"; payload: { schoolName: string } }
+  | { type: "SCHOOL_SUSPENDED"; payload: { schoolName: string } }
+  | { type: "SCHOOL_REACTIVATED"; payload: { schoolName: string; loginUrl: string } }
   | { type: "ACCOUNT_ALREADY_EXISTS"; payload: { loginUrl: string; resetUrl: string } };
 
 export interface RoundEmailPayload {
@@ -83,6 +85,23 @@ export function renderOutboxEmail(email: OutboxEmail): RenderedEmail {
         subject: "Sua solicitação de acesso ao TPACK",
         paragraphs: [`A solicitação de acesso de ${email.payload.schoolName} não foi aprovada.`],
       });
+    case "SCHOOL_SUSPENDED":
+      return render({
+        subject: "Seu acesso ao TPACK foi suspenso",
+        paragraphs: [
+          `O acesso de ${email.payload.schoolName} foi suspenso pela administração do TPACK.`,
+          "Os professores, as rodadas e as respostas continuam guardados. Enquanto durar a suspensão, os links do questionário não recebem respostas.",
+        ],
+      });
+    case "SCHOOL_REACTIVATED":
+      return render({
+        subject: "Seu acesso ao TPACK foi reativado",
+        paragraphs: [
+          `O acesso de ${email.payload.schoolName} foi reativado. Você já pode entrar.`,
+          "Confira o prazo das rodadas abertas: ele continuou contando durante a suspensão.",
+        ],
+        action: { label: "Entrar", url: email.payload.loginUrl },
+      });
     case "ACCOUNT_ALREADY_EXISTS":
       return render({
         subject: "Tentativa de cadastro com o seu e-mail",
@@ -150,6 +169,18 @@ export function renderSurveyConfirmationEmail(
           `${title}\n${answers.map(({ question, answer }) => `• ${question}: ${answer}`).join("\n")}`,
       ),
     ],
+  });
+}
+
+export function renderEmailConfirmation(url: string): RenderedEmail {
+  return render({
+    subject: "Confirme o seu e-mail no TPACK",
+    paragraphs: [
+      "Este e-mail foi usado para pedir acesso ao TPACK. Confirme que ele é seu para o pedido seguir para análise. O link vale por 24 horas.",
+    ],
+    action: { label: "Confirmar e-mail", url },
+    footnote:
+      "Se não foi você, ignore esta mensagem. Sem a confirmação, ninguém entra com este e-mail.",
   });
 }
 

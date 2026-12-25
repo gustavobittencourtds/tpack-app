@@ -96,6 +96,117 @@ describe("autenticação", () => {
   });
 });
 
+describe("limite de tentativas por conta", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    clearEmails();
+  });
+
+  /** Cada tentativa zera o limite por IP, como se viesse de outro endereço. */
+  async function failFromManyAddresses(email: string, times: number) {
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < times; attempt += 1) {
+      await testDb.rateLimit.deleteMany({ where: { key: { not: { startsWith: "sign-in:" } } } });
+      statuses.push((await signIn(email, "senha-errada-123")).status);
+    }
+    await testDb.rateLimit.deleteMany({ where: { key: { not: { startsWith: "sign-in:" } } } });
+    return statuses;
+  }
+
+  it("bloqueia depois de 10 erros, mesmo com a senha certa", async () => {
+    const { user, password } = await createManager();
+
+    const statuses = await failFromManyAddresses(user.email, 11);
+
+    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
+    expect(statuses[10]).toBe(429);
+    expect((await signIn(user.email.toUpperCase(), password)).status).toBe(429);
+    expect(await testDb.session.count()).toBe(0);
+  });
+
+  it("bloqueia também um e-mail sem conta, para não revelar quem tem", async () => {
+    const statuses = await failFromManyAddresses("ninguem@example.com", 11);
+
+    expect(statuses[10]).toBe(429);
+  });
+
+  it("não afeta outras contas", async () => {
+    const { user } = await createManager();
+    const other = await createManager();
+    await failFromManyAddresses(user.email, 11);
+
+    expect((await signIn(other.user.email, other.password)).status).toBe(200);
+  });
+
+  it("recomeça a contagem depois de uma entrada certa", async () => {
+    const { user, password } = await createManager();
+    await failFromManyAddresses(user.email, 9);
+    expect((await signIn(user.email, password)).status).toBe(200);
+
+    expect(await failFromManyAddresses(user.email, 9)).toEqual(Array(9).fill(401));
+  });
+
+  it("libera o dono da conta quando ele redefine a senha", async () => {
+    const { user } = await createManager();
+    await failFromManyAddresses(user.email, 11);
+
+    const token = await requestResetToken(user.email);
+    await request("/reset-password", { newPassword: NEW_PASSWORD, token });
+
+    expect((await signIn(user.email, NEW_PASSWORD)).status).toBe(200);
+  });
+});
+
+describe("e-mail não confirmado", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    clearEmails();
+  });
+
+  it("não entra, e recebe outro link só com a senha certa", async () => {
+    const { user, password } = await createManager({ emailVerified: false });
+
+    const wrong = await signIn(user.email, "senha-errada-123");
+    expect(wrong.status).toBe(401);
+    expect(readEmails()).toHaveLength(0);
+
+    const right = await signIn(user.email, password);
+    expect(right.status).toBe(403);
+    expect(await right.json()).toMatchObject({ code: "EMAIL_NOT_VERIFIED" });
+    expect(await testDb.session.count()).toBe(0);
+    await vi.waitFor(() => expect(readEmails()).toHaveLength(1));
+    expect(readEmails()[0]?.text).toContain("http://localhost:3000/confirmar-email?token=");
+  });
+
+  it("limita os links enviados ao mesmo endereço", async () => {
+    const { user, password } = await createManager({ emailVerified: false });
+
+    for (let attempt = 0; attempt < 5; attempt += 1) await signIn(user.email, password);
+
+    await vi.waitFor(() => expect(readEmails()).toHaveLength(3));
+    const { count } = await testDb.rateLimit.findUniqueOrThrow({
+      where: { key: `email-confirmation:${user.email}` },
+    });
+    expect(count).toBe(5);
+    expect(readEmails()).toHaveLength(3);
+  });
+
+  it("fica confirmado ao redefinir a senha, e o pedido segue para análise", async () => {
+    const { user } = await createManager({ emailVerified: false, schoolStatus: "PENDING" });
+    const token = await requestResetToken(user.email);
+    await testDb.user.create({
+      data: { id: "admin", name: "Admin", email: "admin@example.com", isPlatformAdmin: true },
+    });
+
+    await request("/reset-password", { newPassword: NEW_PASSWORD, token });
+
+    expect((await signIn(user.email, NEW_PASSWORD)).status).toBe(200);
+    await vi.waitFor(() =>
+      expect(readEmails().map((email) => email.to)).toEqual([user.email, "admin@example.com"]),
+    );
+  });
+});
+
 describe("recuperação de senha", () => {
   beforeEach(async () => {
     await resetDatabase();

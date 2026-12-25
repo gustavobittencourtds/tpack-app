@@ -1,6 +1,7 @@
 import type { EmailType, Prisma } from "@/generated/prisma/client";
 import { runInBackground } from "@/lib/background";
 import { db } from "@/lib/db";
+import { errorSummary } from "@/lib/errors";
 import { invitationLink } from "@/modules/invitations/token";
 import { openRoundWhere } from "@/modules/rounds/status";
 import { getEmailProvider } from "./provider";
@@ -26,6 +27,8 @@ const PLATFORM_EMAIL_TYPES: EmailType[] = [
   "NEW_SCHOOL_REQUEST",
   "SCHOOL_APPROVED",
   "SCHOOL_REJECTED",
+  "SCHOOL_SUSPENDED",
+  "SCHOOL_REACTIVATED",
   "ACCOUNT_ALREADY_EXISTS",
   "SURVEY_CONFIRMATION",
 ];
@@ -140,8 +143,11 @@ export async function deliverEmail(id: string) {
       id,
       attempts: { lt: MAX_ATTEMPTS },
       OR: [{ status: "FAILED" }, ...(deliverableWhere().OR ?? [])],
-      // A rodada pode encerrar entre a escolha do lote e o envio.
-      NOT: { type: { in: ROUND_EMAIL_TYPES }, invitation: { round: { NOT: openRoundWhere() } } },
+      // A rodada pode encerrar, ou a escola ser suspensa, entre a escolha do lote e o envio.
+      NOT: {
+        type: { in: ROUND_EMAIL_TYPES },
+        invitation: { round: { NOT: { ...openRoundWhere(), school: { status: "APPROVED" } } } },
+      },
     },
     data: { status: "SENDING", attempts: { increment: 1 } },
   });
@@ -218,13 +224,15 @@ export async function deliverEmail(id: string) {
         data: { deliveryStatus: "FAILED" },
       });
     }
-    console.error(`Falha ao enviar o e-mail ${id} (${row.type})`);
+    console.error(`Falha ao enviar o e-mail ${id} (${row.type})`, errorSummary(error));
   }
 }
 
 export function deliverInBackground(ids: string[]) {
   runInBackground(
-    Promise.all(ids.map(deliverEmail)).catch(() => console.error("Falha ao processar a fila")),
+    Promise.all(ids.map(deliverEmail)).catch((error: unknown) =>
+      console.error("Falha ao processar a fila", errorSummary(error)),
+    ),
   );
 }
 
@@ -263,7 +271,7 @@ export async function retryFailedPlatformEmails() {
 export async function sendPasswordResetEmail(to: string, url: string) {
   try {
     await getEmailProvider().send({ to, ...renderPasswordResetEmail(url) });
-  } catch {
-    console.error("Falha ao enviar o e-mail de redefinição de senha");
+  } catch (error) {
+    console.error("Falha ao enviar o e-mail de redefinição de senha", errorSummary(error));
   }
 }

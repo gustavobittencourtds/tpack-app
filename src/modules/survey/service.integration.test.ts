@@ -213,6 +213,30 @@ describe("acesso pelo link", () => {
     expect(await submitSurvey(context.token)).toEqual({ ok: false, reason: "unavailable" });
   });
 
+  it("não abre nem recebe respostas com a escola suspensa, e volta de onde parou", async () => {
+    const context = await setup();
+    const { token, school, scaleQuestions } = context;
+    const [first, second] = scaleQuestions;
+    await giveConsent(token);
+    await saveAnswer(token, String(first?.id), "4.2");
+    const setStatus = (status: "APPROVED" | "SUSPENDED") =>
+      testDb.school.update({ where: { id: school.id }, data: { status } });
+
+    await setStatus("SUSPENDED");
+
+    expect((await resolveInvitationLink(token)).state).toBe("suspended");
+    expect(await saveAnswer(token, String(second?.id), "3.7")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+    expect(await submitSurvey(token)).toEqual({ ok: false, reason: "unavailable" });
+
+    await setStatus("APPROVED");
+
+    const { view } = await loadSurvey(token);
+    expect(view).toMatchObject({ state: "available", answers: { [String(first?.id)]: "4.2" } });
+  });
+
   it("o link de um convite não alcança as respostas de outro", async () => {
     const first = await setup();
     const second = await setup();

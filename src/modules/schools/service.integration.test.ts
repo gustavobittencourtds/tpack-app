@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearEmails, readEmails } from "@tests/support/emails";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearEmails, extractLink, readEmails } from "@tests/support/emails";
 import {
   createManager,
   createPlatformAdmin,
@@ -13,8 +13,10 @@ import {
   approveSchool,
   createAdminSchool,
   listSchoolsForReview,
+  reactivateSchool,
   registerSchool,
   rejectSchool,
+  suspendSchool,
 } from "./service";
 
 const input: RegisterSchoolInput = {
@@ -35,19 +37,21 @@ async function signIn(email: string, password: string) {
   );
 }
 
-// Os avisos saem em segundo plano. Sem esperar por eles, o de um teste chegaria à caixa de e-mails
-// já limpa do teste seguinte.
-afterEach(async () => {
-  await vi.waitFor(
-    async () => {
-      const waiting = await testDb.emailOutbox.count({
-        where: { status: { in: ["PENDING", "SENDING"] } },
-      });
-      expect(waiting).toBe(0);
-    },
-    { timeout: 5_000 },
-  );
-});
+/** O token do link de confirmação mais recente enviado ao endereço. */
+async function confirmationToken(email: string) {
+  await vi.waitFor(() => expect(readEmails().some((item) => item.to === email)).toBe(true), {
+    timeout: 5_000,
+  });
+  const message = readEmails()
+    .filter((item) => item.to === email)
+    .at(-1);
+  const link = extractLink(String(message?.text), /http\S+confirmar-email\S+/);
+  return String(new URL(link).searchParams.get("token"));
+}
+
+function confirm(token: string) {
+  return auth.api.verifyEmail({ query: { token } });
+}
 
 describe("cadastro de escola", () => {
   beforeEach(async () => {
@@ -62,8 +66,11 @@ describe("cadastro de escola", () => {
     const access = await getUserAccess(user.id);
     expect(access.school).toMatchObject({ name: "Escola Nova", status: "PENDING" });
     expect(access.isPlatformAdmin).toBe(false);
-    expect((await signIn(input.email, input.password)).status).toBe(200);
+    expect(user.emailVerified).toBe(false);
     expect(await testDb.auditLog.count({ where: { action: "SCHOOL_REQUESTED" } })).toBe(1);
+
+    await confirm(await confirmationToken(input.email));
+    expect((await signIn(input.email, input.password)).status).toBe(200);
   });
 
   it("nunca guarda a senha em texto puro", async () => {
@@ -73,16 +80,40 @@ describe("cadastro de escola", () => {
     expect(account.password).not.toContain(input.password);
   });
 
-  it("avisa os administradores", async () => {
+  it("avisa os administradores só depois da confirmação, uma vez", async () => {
     const { user: admin } = await createPlatformAdmin();
+    const toAdmin = () => readEmails().filter((email) => email.to === admin.email);
 
     await registerSchool(input);
+    const token = await confirmationToken(input.email);
+    expect(await testDb.emailOutbox.count()).toBe(0);
 
-    await vi.waitFor(() => {
-      expect(readEmails().map((email) => email.to)).toEqual([admin.email]);
-    });
-    expect(readEmails()[0]?.text).toContain("Escola Nova");
-    expect(readEmails()[0]?.text).toContain("http://localhost:3000/admin");
+    await Promise.all([confirm(token), confirm(token)]);
+    await confirm(token);
+
+    await vi.waitFor(() => expect(toAdmin()).toHaveLength(1));
+    expect(toAdmin()[0]?.text).toContain("Escola Nova");
+    expect(toAdmin()[0]?.text).toContain("http://localhost:3000/admin");
+    expect(await testDb.emailOutbox.count()).toBe(1);
+  });
+
+  it("não grava o link de confirmação no banco", async () => {
+    await registerSchool(input);
+    const token = await confirmationToken(input.email);
+
+    expect(await testDb.emailOutbox.count()).toBe(0);
+    expect(await testDb.verification.count()).toBe(0);
+    expect(JSON.stringify(await testDb.auditLog.findMany())).not.toContain(token);
+  });
+
+  it("recusa um link adulterado", async () => {
+    await registerSchool(input);
+    const token = await confirmationToken(input.email);
+
+    await expect(confirm(`${token.slice(0, -4)}AAAA`)).rejects.toThrow();
+
+    const user = await testDb.user.findUniqueOrThrow({ where: { email: input.email } });
+    expect(user.emailVerified).toBe(false);
   });
 
   it("não altera a conta existente e avisa o dono do e-mail", async () => {
@@ -158,7 +189,7 @@ describe("análise de solicitações", () => {
     const { user: admin } = await createPlatformAdmin();
     const { school } = await createManager({ schoolStatus: "APPROVED" });
 
-    await expect(rejectSchool(school.id, admin.id)).rejects.toThrow("já foi analisada");
+    await expect(rejectSchool(school.id, admin.id)).rejects.toThrow("já mudou");
     expect((await testDb.school.findUniqueOrThrow({ where: { id: school.id } })).status).toBe(
       "APPROVED",
     );
@@ -209,6 +240,108 @@ describe("análise de solicitações", () => {
     expect(pending.map((item) => item.id)).toEqual([older.id, newer.id]);
     expect(reviewed).toHaveLength(1);
     expect(pending[0]?.managerEmail).toContain("@example.com");
+  });
+});
+
+describe("e-mail ainda não confirmado", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    clearEmails();
+  });
+
+  it("não deixa aprovar a escola", async () => {
+    const { user: admin } = await createPlatformAdmin();
+    const { school } = await createManager({ schoolStatus: "PENDING", emailVerified: false });
+
+    await expect(approveSchool(school.id, admin.id)).rejects.toThrow("não confirmou o e-mail");
+
+    const unchanged = await testDb.school.findUniqueOrThrow({ where: { id: school.id } });
+    expect(unchanged).toMatchObject({ status: "PENDING", reviewedAt: null });
+    expect(await testDb.auditLog.count()).toBe(0);
+    expect((await listSchoolsForReview()).pending[0]?.isEmailConfirmed).toBe(false);
+  });
+
+  it("deixa recusar, sem escrever para um endereço que pode ser de outra pessoa", async () => {
+    const { user: admin } = await createPlatformAdmin();
+    const { school } = await createManager({ schoolStatus: "PENDING", emailVerified: false });
+
+    await rejectSchool(school.id, admin.id);
+
+    expect((await testDb.school.findUniqueOrThrow({ where: { id: school.id } })).status).toBe(
+      "REJECTED",
+    );
+    expect(await testDb.emailOutbox.count()).toBe(0);
+  });
+});
+
+describe("suspensão", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    clearEmails();
+  });
+
+  const statusOf = async (id: string) =>
+    (await testDb.school.findUniqueOrThrow({ where: { id } })).status;
+
+  it("suspende e reativa, com registro e aviso ao gestor", async () => {
+    const { user: admin } = await createPlatformAdmin();
+    const { user: manager, school } = await createManager();
+
+    await suspendSchool(school.id, admin.id);
+    expect(await statusOf(school.id)).toBe("SUSPENDED");
+    await vi.waitFor(() => expect(readEmails()).toHaveLength(1));
+
+    await reactivateSchool(school.id, admin.id);
+    expect(await statusOf(school.id)).toBe("APPROVED");
+    await vi.waitFor(() => expect(readEmails()).toHaveLength(2));
+
+    expect(readEmails().map((email) => [email.to, email.subject])).toEqual([
+      [manager.email, "Seu acesso ao TPACK foi suspenso"],
+      [manager.email, "Seu acesso ao TPACK foi reativado"],
+    ]);
+    const log = await testDb.auditLog.findMany({ orderBy: { createdAt: "asc" } });
+    expect(log.map(({ action, actorUserId }) => [action, actorUserId])).toEqual([
+      ["SCHOOL_SUSPENDED", admin.id],
+      ["SCHOOL_REACTIVATED", admin.id],
+    ]);
+  });
+
+  it("só vale para escolas aprovadas, e uma suspensa não volta pela aprovação", async () => {
+    const { user: admin } = await createPlatformAdmin();
+    const { school: pending } = await createManager({ schoolStatus: "PENDING" });
+    const { school: suspended } = await createManager({ schoolStatus: "SUSPENDED" });
+
+    await expect(suspendSchool(pending.id, admin.id)).rejects.toThrow("já mudou");
+    await expect(reactivateSchool(pending.id, admin.id)).rejects.toThrow("já mudou");
+    await expect(approveSchool(suspended.id, admin.id)).rejects.toThrow("já mudou");
+
+    expect(await statusOf(pending.id)).toBe("PENDING");
+    expect(await statusOf(suspended.id)).toBe("SUSPENDED");
+  });
+
+  it("não suspende a escola de um administrador", async () => {
+    const { user: admin } = await createPlatformAdmin();
+    const schoolId = await createAdminSchool(admin.id, "Escola do Admin");
+
+    await expect(suspendSchool(schoolId, admin.id)).rejects.toThrow("não pode ser suspensa");
+
+    expect(await statusOf(schoolId)).toBe("APPROVED");
+  });
+
+  it("acha pela busca uma escola fora das decisões recentes", async () => {
+    const { user, school } = await createManager({ schoolName: "Colégio Antigo" });
+    for (let index = 0; index < 20; index += 1) {
+      const { school: recent } = await createManager();
+      await testDb.school.update({ where: { id: recent.id }, data: { reviewedAt: new Date() } });
+    }
+
+    const ids = async (search?: string) =>
+      (await listSchoolsForReview(search)).reviewed.map((item) => item.id);
+
+    expect(await ids()).not.toContain(school.id);
+    expect(await ids("colégio ant")).toEqual([school.id]);
+    expect(await ids(user.email.toUpperCase())).toEqual([school.id]);
+    expect(await ids("não existe")).toEqual([]);
   });
 });
 

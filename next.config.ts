@@ -36,6 +36,7 @@ const nextConfig: NextConfig = {
       // Estes links são credenciais e não podem vazar pelo cabeçalho Referer.
       { source: "/q/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/redefinir-senha", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/confirmar-email", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
 };

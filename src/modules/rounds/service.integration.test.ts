@@ -419,6 +419,19 @@ describe("envio com a rodada encerrada", () => {
       await testDb.emailOutbox.findUniqueOrThrow({ where: { id: String(email?.id) } }),
     ).toMatchObject({ status: "PENDING", attempts: 0 });
   });
+
+  it("não envia se a escola for suspensa, e retoma quando ela volta", async () => {
+    const { schoolId, roundId } = await pendingRound();
+    const [email] = await testDb.emailOutbox.findMany();
+    await testDb.school.update({ where: { id: schoolId }, data: { status: "SUSPENDED" } });
+
+    await deliverEmail(String(email?.id));
+    expect(readEmails()).toHaveLength(0);
+
+    await testDb.school.update({ where: { id: schoolId }, data: { status: "APPROVED" } });
+    await processRoundEmails(schoolId, roundId);
+    expect(readEmails().length).toBeGreaterThan(0);
+  });
 });
 
 describe("link do professor", () => {

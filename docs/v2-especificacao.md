@@ -38,8 +38,11 @@ Trabalhos futuros previstos no artigo e como são tratados:
 ### Cadastro e acesso
 
 - O cadastro é aberto, cria a escola e o gestor e fica pendente de aprovação manual.
-- O administrador da plataforma recebe um e-mail a cada solicitação e aprova ou recusa em uma tela restrita. O gestor é avisado do resultado.
-- Enquanto a conta estiver pendente ou recusada, o gestor não acessa o sistema.
+- O gestor confirma o e-mail por um link que vale 24 horas. Sem isso, não entra, e a escola não pode ser aprovada. Quem não recebeu o link entra com o e-mail e a senha para receber outro. Redefinir a senha também confirma o e-mail.
+- O link de confirmação abre uma tela com um botão, para programas que visitam os links dos e-mails não confirmarem por engano.
+- O administrador da plataforma recebe um e-mail a cada solicitação confirmada e aprova ou recusa em uma tela restrita. O gestor é avisado do resultado.
+- O administrador pode suspender uma escola aprovada e reativá-la depois. A suspensão bloqueia o gestor, os links do questionário e o envio de convites, sem apagar nada. O prazo das rodadas continua contando. A escola de um administrador não pode ser suspensa.
+- Enquanto a escola estiver pendente, recusada ou suspensa, o gestor não acessa o sistema.
 - O administrador também pode aplicar o questionário: cria a própria escola na tela de administração, já aprovada, e alterna entre as duas áreas pelo menu. Ele nunca vê os dados de outras escolas.
 - Em "Minha conta", cada pessoa vê o e-mail e altera o nome, o nome da escola (gestores) e a senha.
 - Cada escola tem um gestor na v1. O banco já permite vários gestores no futuro.
@@ -91,6 +94,7 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - Cada questão abre um detalhamento com definição, interpretação e sugestão prática para as 6 métricas, conforme as regras abaixo.
 - Como acréscimo, cada construto mostra um resumo. A nota de cada professor em um construto é a média das 4 questões dele, e as estatísticas são calculadas sobre essas notas.
 - Os gráficos são de barras na escala de 1 a 5, com a média de cada questão por dimensão, além do resumo por construto. Só a forma de visualização muda em relação à pizza do sistema aprovado.
+- Os títulos dos construtos trazem a sigla do guia. No TCK, os relatórios usam o nome do artigo, "Conhecimento tecnológico do conteúdo". O questionário mantém o título do sistema aprovado, "Conhecimento do conteúdo tecnológico".
 - As questões de TDIC aparecem em uma seção própria, fora dos construtos TPACK, e os comentários são listados.
 - Os filtros por área e etapa sempre mostram quantas respostas compõem o número.
 - O gestor escolhe as rodadas a comparar e vê as notas por construto lado a lado, com a diferença.
@@ -179,15 +183,16 @@ Garantias no banco:
 - Nenhuma rota aceita destinatário de e-mail vindo do cliente.
 - Toda entrada é validada com Zod.
 - Mensagens de login e de recuperação de senha não revelam se o e-mail existe.
-- Login, recuperação de senha e questionário têm limite de tentativas.
-- Logs nunca incluem tokens, senhas ou respostas.
-- As páginas com link de professor usam `Referrer-Policy: no-referrer`.
+- Login, recuperação de senha e questionário têm limite de tentativas. O login tem dois: por endereço IP e por conta. O da conta vale também para e-mails sem cadastro, e redefinir a senha o libera.
+- Logs nunca incluem tokens, senhas ou respostas. De um erro inesperado, registram só o tipo, o código e o lugar, porque a mensagem pode trazer dados pessoais.
+- Cada exportação fica registrada em `AuditLog`, com quem baixou, o arquivo e a rodada ou o professor.
+- As páginas com link de professor, de confirmação de e-mail e de redefinição de senha usam `Referrer-Policy: no-referrer`.
 - Testes automáticos verificam o isolamento entre escolas em cada operação.
 
 ## E-mail
 
 - Limite: o Gmail tem cota diária (cerca de 500 envios em contas comuns; confirmar para a conta usada). A tela de envio avisa quando o lote se aproxima desse limite.
-- Fila: todo e-mail entra primeiro em `EmailOutbox`. A tela de envio processa em lotes curtos, para respeitar o tempo máximo das funções da Vercel, e mostra o progresso. Falhas ficam visíveis e podem ser reenviadas.
+- Fila: os e-mails entram primeiro em `EmailOutbox`, menos os de confirmação e de redefinição de senha, que saem direto porque o link é uma credencial. A tela de envio processa em lotes curtos, para respeitar o tempo máximo das funções da Vercel, e mostra o progresso. Falhas ficam visíveis e podem ser reenviadas.
 - Sem cron: o encerramento por data é verificado nas leituras e gravações, comparando `closesAt` com o horário atual.
 - Remetente: o nome da escola aparece no nome do remetente, e o e-mail do gestor entra como `Reply-To`.
 - Provedor: o envio fica atrás de uma interface, para permitir a troca por um serviço transacional sem mudar o resto.

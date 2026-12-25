@@ -5,7 +5,7 @@ import {
   resetDatabase,
   testDb,
 } from "@tests/support/factories";
-import { getUserAccess, promotePlatformAdmin } from "./service";
+import { getHomePath, getUserAccess, promotePlatformAdmin } from "./service";
 
 describe("promotePlatformAdmin", () => {
   beforeEach(resetDatabase);
@@ -45,6 +45,12 @@ describe("getUserAccess", () => {
     const { user } = await createManager({ schoolStatus: "PENDING" });
 
     expect((await getUserAccess(user.id)).school?.status).toBe("PENDING");
+  });
+
+  it("tira o gestor de uma escola suspensa da área da escola", async () => {
+    const { user } = await createManager({ schoolStatus: "SUSPENDED" });
+
+    expect(getHomePath(await getUserAccess(user.id))).toBe("/aguardando-aprovacao");
   });
 
   it("identifica administrador da plataforma, sem escola", async () => {
