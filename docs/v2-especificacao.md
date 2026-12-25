@@ -95,7 +95,7 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - Os filtros por área e etapa sempre mostram quantas respostas compõem o número.
 - O gestor escolhe as rodadas a comparar e vê as notas por construto lado a lado, com a diferença.
 - A página de cada professor lista as rodadas dele, as notas por construto e as respostas.
-- O resumo por construto aponta os mais altos, os mais baixos e onde o grupo diverge, sem classificar construtos em baixo, médio e alto. Construtos empatados no valor exibido são todos citados. Sem desvio entre as respostas, como em uma rodada com uma só, a divergência não aparece.
+- O resumo por construto aponta os mais altos, os mais baixos e onde o grupo diverge, sem classificar construtos em baixo, médio e alto. Construtos empatados no valor exibido são todos citados; se o empate for entre todos, uma frase única diz isso. Sem desvio entre as respostas, como em uma rodada com uma só, a divergência não aparece.
 - No PDF, emojis aparecem como `[emoji]` e setas como `->`, porque a fonte padrão não tem esses caracteres. Na tela e no CSV, o texto fica completo.
 - A rodada completa é exportada em PDF e CSV. O PDF traz data, número de professores e as tabelas por dimensão, com as 6 métricas de cada questão.
 - As respostas individuais de cada professor são exportadas em PDF e CSV.

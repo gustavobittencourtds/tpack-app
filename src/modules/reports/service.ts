@@ -133,9 +133,8 @@ export function describeConstructs(sections: SectionResult[]) {
   const means = constructs.map(({ construct }) => construct.mean);
   const highest = formatNumber(Math.max(...means));
   const lowest = formatNumber(Math.min(...means));
-  const divergence = formatNumber(
-    Math.max(...constructs.map(({ construct }) => construct.standardDeviation)),
-  );
+  const deviations = constructs.map(({ construct }) => construct.standardDeviation);
+  const divergence = formatNumber(Math.max(...deviations));
 
   const summary =
     highest === lowest
@@ -147,7 +146,9 @@ export function describeConstructs(sections: SectionResult[]) {
   // Com uma só resposta, ou com todas iguais, não há divergência para apontar.
   if (divergence !== formatNumber(0)) {
     summary.push(
-      `Maior divergência entre os professores: ${withValue("standardDeviation", divergence)} (desvio padrão de ${divergence}).`,
+      divergence === formatNumber(Math.min(...deviations))
+        ? `A divergência entre os professores é a mesma em todos os construtos (desvio padrão de ${divergence}).`
+        : `Maior divergência entre os professores: ${withValue("standardDeviation", divergence)} (desvio padrão de ${divergence}).`,
     );
   }
   return summary;

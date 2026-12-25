@@ -264,6 +264,19 @@ describe("relatório da rodada", () => {
     expect(report?.summary).toEqual(["Todos os construtos têm a mesma média (3,70)."]);
   });
 
+  it("com a mesma divergência em todos os construtos, não cita um por um", async () => {
+    const { inst, school, round, invitations } = await setup(2);
+    await answer(inst, String(invitations[0]?.id), 3);
+    await answer(inst, String(invitations[1]?.id), 4);
+
+    const report = await getRoundReport(school.id, round.id);
+
+    expect(report?.summary).toEqual([
+      "Todos os construtos têm a mesma média (3,50).",
+      "A divergência entre os professores é a mesma em todos os construtos (desvio padrão de 0,50).",
+    ]);
+  });
+
   it("sem respostas, mostra as questões sem estatística", async () => {
     const { school, round } = await setup(1);
 
