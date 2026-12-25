@@ -97,6 +97,19 @@ async function settledTop(locator: Locator) {
   return previous;
 }
 
+/** Confere se a questão aparece inteira, sem nenhuma parte atrás do rodapé fixo. */
+async function expectQuestionFullyVisible(page: Page, questionId: string) {
+  const card = page.locator("section", { has: page.getByTestId(`escala-${questionId}`) });
+  await settledTop(card);
+  const position = await card.evaluate((element) => ({
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+    footerTop: document.querySelector("footer")?.getBoundingClientRect().top ?? 0,
+  }));
+  expect(position.top).toBeGreaterThanOrEqual(0);
+  expect(position.bottom).toBeLessThanOrEqual(position.footerTop);
+}
+
 async function savedValue(invitationId: string, questionId: string) {
   const answer = await testDb.answer.findFirst({
     where: { questionId, submission: { invitationId } },
@@ -257,6 +270,19 @@ test("o campo focado com Tab não fica escondido atrás do rodapé", async ({ pa
     .toBe(true);
 });
 
+test("ao focar a barra pelo teclado, os números e o valor também aparecem", async ({ page }) => {
+  test.skip(test.info().project.name === "iphone", "O iPhone não tem teclado físico.");
+  const context = await createOpenInvitation();
+  await seedDraft(context, "3.7", 3);
+  await page.goto(`/q/${createInvitationToken(context.invitation.id, 1)}`);
+  await expect(page.getByText("Seção 1 de 9")).toBeVisible();
+
+  for (const question of context.sections[0]?.questions ?? []) {
+    await page.getByRole("slider", { name: question.text }).focus();
+    await expectQuestionFullyVisible(page, question.id);
+  }
+});
+
 test("não avança com questões sem resposta", async ({ page }) => {
   await setup(page);
   await acceptConsent(page);
@@ -268,6 +294,31 @@ test("não avança com questões sem resposta", async ({ page }) => {
   await expect(page.getByText("Seção 1 de 9")).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });
+
+for (const [position, index] of [
+  ["abaixo", 3],
+  ["acima", 0],
+] as const) {
+  test(`o aviso leva à questão em branco ${position}, inteira na tela`, async ({ page }) => {
+    const context = await createOpenInvitation();
+    const submission = await seedDraft(context);
+    const questionId = String(context.sections[0]?.questions[index]?.id);
+    await testDb.answer.deleteMany({ where: { submissionId: submission.id, questionId } });
+    await page.goto(`/q/${createInvitationToken(context.invitation.id, 1)}`);
+    await expect(page.getByText("Falta 1 resposta nesta seção")).toBeVisible();
+    if (position === "acima") {
+      await page.evaluate(() =>
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
+      );
+    }
+
+    await press(page, "Avançar");
+
+    await expect(page.getByText("Falta responder 1 questão desta seção")).toBeVisible();
+    await expect(page.locator(`[id="${questionId}"]`)).toBeFocused();
+    await expectQuestionFullyVisible(page, questionId);
+  });
+}
 
 test("responder depois do aviso não move a tela sob o dedo", async ({ page }) => {
   const context = await setup(page);

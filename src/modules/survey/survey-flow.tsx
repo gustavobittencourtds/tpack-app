@@ -120,12 +120,16 @@ export function SurveyFlow({
     const { target } = event;
     // O rodapé está sempre visível. Rolar por causa dele tiraria a nova seção do topo.
     if (footerRef.current?.contains(target)) return;
+    // Na barra, o que precisa aparecer é a questão inteira, com os números e o valor marcado.
+    const area = (target instanceof HTMLInputElement && target.closest("section")) || target;
     // No próximo quadro, porque o Safari rola até o campo depois de disparar o evento de foco.
     requestAnimationFrame(() => {
       const footerTop = footerRef.current?.getBoundingClientRect().top;
-      const { bottom } = target.getBoundingClientRect();
+      const { bottom } = area.getBoundingClientRect();
       if (footerTop !== undefined && bottom > footerTop - 8) {
-        window.scrollBy({ top: bottom - footerTop + 16, behavior: "instant" });
+        // Se a questão não couber na tela, a rolagem para antes de esconder o campo no topo.
+        const top = Math.min(bottom - footerTop + 16, target.getBoundingClientRect().top - 8);
+        window.scrollBy({ top, behavior: "instant" });
       }
     });
   }
@@ -151,10 +155,10 @@ export function SurveyFlow({
     if (missing.length > 0) {
       setShowMissing(true);
       setShowMissingAlert(true);
-      document.getElementById(String(missing[0]?.id))?.focus({ preventScroll: true });
-      document
-        .getElementById(String(missing[0]?.id))
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const control = document.getElementById(String(missing[0]?.id));
+      control?.focus({ preventScroll: true });
+      // Com "instant", a posição já é a final quando o ajuste do rodapé confere a questão.
+      control?.closest("section")?.scrollIntoView({ behavior: "instant", block: "center" });
       return;
     }
     if (isReturningToReview) setIsReturningToReview(false);
@@ -215,7 +219,10 @@ export function SurveyFlow({
         <Alert variant="success" role="status">
           Sua resposta para {schoolName} foi registrada. Obrigado por participar!
         </Alert>
-        <p className="text-muted">Enviamos uma cópia das respostas para o seu e-mail.</p>
+        <p className="text-muted">
+          Enviamos uma cópia das respostas para o seu{" "}
+          <span className="whitespace-nowrap">e-mail</span>.
+        </p>
       </main>
     );
   }
