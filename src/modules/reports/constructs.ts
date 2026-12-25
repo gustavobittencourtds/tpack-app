@@ -1,3 +1,18 @@
+const ACRONYMS = new Set(["PK", "CK", "TK", "PCK", "TPK", "TCK", "TPACK"]);
+
+/**
+ * O questionário mantém os títulos do sistema aprovado. No TCK, o título de lá, "do conteúdo
+ * tecnológico", difere do nome usado no artigo e no guia, que é o que os relatórios mostram.
+ */
+export const REPORT_TITLES: Record<string, string> = {
+  TCK: "Conhecimento tecnológico do conteúdo",
+};
+
+/** O nome com a sigla do guia. Seções fora do modelo, como a de TDIC, ficam só com o nome. */
+export function constructLabel({ key, title }: { key: string; title: string }) {
+  return ACRONYMS.has(key) ? `${title} (${key})` : title;
+}
+
 /** Explicações curtas dos construtos do modelo TPACK (Mishra e Koehler, 2006). */
 export const CONSTRUCT_DESCRIPTIONS: Record<string, string> = {
   PK: "Conhecimento sobre como ensinar: métodos, estratégias, gestão da turma e avaliação da aprendizagem, de forma geral.",

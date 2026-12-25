@@ -6,6 +6,7 @@ import {
   type TeacherAreaKey,
   type TeachingStageKey,
 } from "@/modules/teachers/options";
+import { REPORT_TITLES } from "./constructs";
 import { interpret, type MetricReading } from "./interpretation";
 import { average, formatNumber, summarize, type Statistics } from "./statistics";
 
@@ -23,7 +24,7 @@ interface InstrumentSection {
 }
 
 async function loadSections(instrumentId: string): Promise<InstrumentSection[]> {
-  return db.instrumentSection.findMany({
+  const sections = await db.instrumentSection.findMany({
     where: { instrumentId },
     orderBy: { position: "asc" },
     select: {
@@ -37,6 +38,10 @@ async function loadSections(instrumentId: string): Promise<InstrumentSection[]> 
       },
     },
   });
+  return sections.map((section) => ({
+    ...section,
+    title: REPORT_TITLES[section.key] ?? section.title,
+  }));
 }
 
 type AnswerMap = Map<string, { scale: number | null; text: string | null }>;

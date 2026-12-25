@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookOpen,
   ClipboardList,
   LayoutDashboard,
   School,
@@ -21,6 +22,7 @@ const ICONS = {
   account: UserRound,
   admin: ShieldCheck,
   school: School,
+  guide: BookOpen,
 } as const;
 
 export interface NavItem {

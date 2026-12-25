@@ -50,7 +50,8 @@ test("as páginas públicas reconhecem quem já entrou", async ({ page }, info) 
   await page.getByRole("main").getByRole("link", { name: "Ir para a minha área" }).click();
   await expect(page).toHaveURL(/\/painel$/);
 
-  await page.goto("/guia");
+  await page.getByRole("link", { name: "Guia", exact: true }).click();
+  await expect(page).toHaveURL(/\/guia$/);
   await expect(
     page.getByRole("contentinfo").getByRole("link", { name: "Minha área" }),
   ).toBeVisible();

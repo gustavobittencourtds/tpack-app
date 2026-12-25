@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { requireManager } from "@/lib/auth/guards";
+import { constructLabel } from "@/modules/reports/constructs";
 import { MeanBar } from "@/modules/reports/mean-bar";
 import { compareRounds, listComparableRounds } from "@/modules/reports/service";
 import { formatNumber } from "@/modules/reports/statistics";
@@ -99,7 +100,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
               <li key={construct.key}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <h3 className="font-sans text-base font-semibold tracking-normal">
-                    {construct.title}
+                    {constructLabel(construct)}
                   </h3>
                   <span className="font-semibold tabular-nums">
                     {differenceLabel(construct.difference)}

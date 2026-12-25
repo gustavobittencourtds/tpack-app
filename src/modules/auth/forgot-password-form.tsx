@@ -29,8 +29,14 @@ export function ForgotPasswordForm() {
   if (status === "sent") {
     return (
       <Alert variant="success" role="status">
-        Se este e-mail estiver cadastrado, você receberá um link para redefinir a senha. O link vale
-        por 1 hora.
+        <p>
+          Se este e-mail estiver cadastrado, você receberá um link para redefinir a senha. O link
+          vale por 1 hora.
+        </p>
+        <p className="mt-2">
+          Não chegou em alguns minutos? Procure no spam e confira se este é o e-mail do seu
+          cadastro.
+        </p>
       </Alert>
     );
   }

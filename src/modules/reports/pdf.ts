@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import autoTable, { type CellHookData } from "jspdf-autotable";
+import { constructLabel } from "./constructs";
 import { pdfText } from "./pdf-text";
 import { formatModes, formatNumber } from "./statistics";
 import type { RoundReport, TeacherHistory } from "./service";
@@ -105,10 +106,10 @@ export function roundReportPdf(report: RoundReport, filterLabel: string | null) 
     ...tableStyles,
     startY: y,
     head: [["Construto", "Respostas", "Média", "Desvio padrão", "Mediana", "Amplitude", "CV"]],
-    body: constructs.map(({ title, construct }) =>
+    body: constructs.map(({ key, title, construct }) =>
       construct
         ? [
-            title,
+            constructLabel({ key, title }),
             construct.n,
             formatNumber(construct.mean),
             formatNumber(construct.standardDeviation),
@@ -116,13 +117,13 @@ export function roundReportPdf(report: RoundReport, filterLabel: string | null) 
             formatNumber(construct.range),
             `${formatNumber(construct.coefficientOfVariation)}%`,
           ]
-        : [title, 0, "-", "-", "-", "-", "-"],
+        : [constructLabel({ key, title }), 0, "-", "-", "-", "-", "-"],
     ),
   });
   y = report.summary.length ? lines(doc, report.summary, nextY(doc, 6), 9) : nextY(doc, 0);
 
   for (const section of report.sections) {
-    y = heading(doc, section.title, y + 8);
+    y = heading(doc, constructLabel(section), y + 8);
     autoTable(doc, {
       ...tableStyles,
       startY: y,
@@ -192,7 +193,7 @@ export function teacherHistoryPdf(history: TeacherHistory) {
       body: view.sections
         .filter((section) => section.kind === "CONSTRUCT")
         .map((section) => [
-          section.title,
+          constructLabel(section),
           section.score === null ? "-" : formatNumber(section.score),
         ]),
     });

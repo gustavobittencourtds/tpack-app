@@ -4,7 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { CONSTRUCT_DESCRIPTIONS } from "./constructs";
+import { CONSTRUCT_DESCRIPTIONS, constructLabel } from "./constructs";
 import { filtersQuery } from "./filters";
 import { LowMeanTag, MeanBar } from "./mean-bar";
 import type { RoundReport, SectionResult } from "./service";
@@ -14,7 +14,7 @@ function SectionDetail({ section }: { section: SectionResult }) {
   return (
     <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="font-display text-xl font-bold tracking-tight">{section.title}</h3>
+        <h3 className="font-display text-xl font-bold tracking-tight">{constructLabel(section)}</h3>
         {section.kind === "CONSTRUCT" && section.construct && (
           <p className="text-muted text-sm">
             Nota do construto:{" "}
@@ -196,13 +196,17 @@ export function RoundReportView({ report }: { report: RoundReport }) {
                 </h3>
                 <p className="text-muted mt-1 text-sm">
                   Nota média de cada construto, na escala de 1 a 5. Médias abaixo de 3,5 aparecem em
-                  laranja.
+                  laranja. O significado de cada sigla está no{" "}
+                  <Link href="/guia" className="text-primary font-semibold underline">
+                    guia
+                  </Link>
+                  .
                 </p>
                 <ul className="mt-5 flex flex-col gap-4">
                   {constructs.map((section) => (
                     <li key={section.id}>
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                        <span className="font-medium">{section.title}</span>
+                        <span className="font-medium">{constructLabel(section)}</span>
                         <LowMeanTag value={section.construct?.mean ?? null} />
                       </div>
                       <div className="mt-1.5">

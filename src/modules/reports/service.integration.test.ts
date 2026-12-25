@@ -277,6 +277,19 @@ describe("relatório da rodada", () => {
     ]);
   });
 
+  it("usa no TCK o nome do artigo, sem mudar o título do questionário", async () => {
+    const { inst, school, round, invitations } = await setup(1);
+    await answer(inst, String(invitations[0]?.id), 3);
+
+    const report = await getRoundReport(school.id, round.id);
+
+    const tck = report?.sections.find((section) => section.key === "TCK");
+    expect(tck?.title).toBe("Conhecimento tecnológico do conteúdo");
+    expect(inst.sections.find((section) => section.key === "TCK")?.title).toBe(
+      "Conhecimento do conteúdo tecnológico",
+    );
+  });
+
   it("sem respostas, mostra as questões sem estatística", async () => {
     const { school, round } = await setup(1);
 

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { requireManager } from "@/lib/auth/guards";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { constructLabel } from "@/modules/reports/constructs";
 import { LowMeanTag, MeanBar } from "@/modules/reports/mean-bar";
 import { getTeacherHistory, type SubmissionView } from "@/modules/reports/service";
 import { RESPONSE_LABELS } from "@/modules/rounds/labels";
@@ -23,7 +24,7 @@ function Answers({ view }: { view: SubmissionView }) {
           .map((section) => (
             <li key={section.key}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="text-sm font-medium">{section.title}</span>
+                <span className="text-sm font-medium">{constructLabel(section)}</span>
                 <LowMeanTag value={section.score} />
               </div>
               <div className="mt-1">

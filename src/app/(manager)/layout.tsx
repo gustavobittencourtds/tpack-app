@@ -8,6 +8,7 @@ const NAV: NavItem[] = [
   { href: "/professores", label: "Professores", icon: "teachers" },
   { href: "/rodadas", label: "Rodadas", icon: "rounds" },
   { href: "/conta", label: "Minha conta", icon: "account" },
+  { href: "/guia", label: "Guia", icon: "guide" },
 ];
 
 export default async function ManagerLayout({ children }: { children: ReactNode }) {
