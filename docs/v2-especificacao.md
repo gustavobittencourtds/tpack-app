@@ -45,7 +45,9 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - Enquanto a escola estiver pendente, recusada ou suspensa, o gestor não acessa o sistema.
 - O administrador também pode aplicar o questionário: cria a própria escola na tela de administração, já aprovada, e alterna entre as duas áreas pelo menu. Ele nunca vê os dados de outras escolas.
 - Em "Minha conta", cada pessoa vê o e-mail e altera o nome, o nome da escola (gestores) e a senha.
-- Cada escola tem um gestor na v1. O banco já permite vários gestores no futuro.
+- Uma escola pode ter até 10 pessoas na gestão, contando os convites pendentes, e todas têm o mesmo acesso. Em "Minha conta", qualquer uma delas convida por e-mail e remove outra. Ninguém remove a si, e por isso a escola nunca fica sem gestão.
+- O convite para a gestão é um link que vale 7 dias e uma vez só. Reenviar ou cancelar invalida o anterior. Quem não tem conta cria uma ao aceitar, com o e-mail já confirmado. Quem já tem só confirma, sem mudar a senha. Cada e-mail fica em uma única escola, e só quem abre o link é informado de que já está em outra.
+- Quem é removido perde o acesso na hora e continua com a conta, sem escola. Os professores, as rodadas e as respostas ficam na escola.
 - O login usa e-mail e senha, com recuperação e alteração de senha. O avaliador do artigo apontou a falta da alteração.
 - A sessão dura 7 dias e pode ser revogada no servidor.
 
@@ -66,6 +68,9 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - Com a rodada aberta, o gestor pode adicionar professores e cancelar convites de quem ainda não respondeu. Respostas enviadas não são removidas.
 - O convite usa um modelo fixo de e-mail, com uma mensagem opcional do gestor.
 - O botão de lembrete envia e-mail só para os pendentes e mostra quando foi o último envio. O link continua o mesmo. Há intervalo mínimo de uma hora entre lembretes, e professores arquivados não os recebem.
+- A rodada também pode enviar lembretes automáticos, um 3 dias antes do encerramento e outro na véspera, às 9h de Brasília. A opção vem marcada em rodadas novas e pode ser ligada ou desligada com a rodada aberta. Só recebe quem ainda não respondeu e foi convidado antes daquele dia. Um lembrete manual, ou a abertura da rodada, a partir da data marcada já conta como o lembrete daquela data.
+- Os professores podem ser filtrados por nome, e-mail, área e etapa antes de selecionar. A seleção continua valendo para quem fica fora do filtro, e a tela mostra quantos são.
+- "Repetir rodada" abre uma rodada nova com a mensagem, a opção de lembretes e os professores ainda ativos de outra já enviada. Título e prazo não são copiados, e nada é gravado até salvar ou enviar.
 - O rascunho é salvo por um botão explícito, sem salvamento automático ao sair da tela.
 - Para quem não concluiu, o reenvio gera um novo link, invalida o anterior e preserva o progresso.
 - Para quem já respondeu, o reenvio pede confirmação e abre um novo preenchimento. Quando o novo for enviado, a resposta anterior sai das estatísticas e continua no histórico, marcada como substituída. Até lá, a anterior continua valendo.
@@ -175,10 +180,10 @@ CK e TCK têm a base mais fraca: os estudos lidos sustentam a definição do con
 
 ## Modelo de dados
 
-- **Acesso:** `School`, `User`, `SchoolMember` e as tabelas do Better Auth (sessões e contas). `School.status` é `PENDING`, `APPROVED` ou `REJECTED`. `User.isPlatformAdmin` identifica o administrador.
+- **Acesso:** `School`, `User`, `SchoolMember`, `ManagerInvite` (convites para a gestão, únicos por escola e e-mail) e as tabelas do Better Auth (sessões e contas). `School.status` é `PENDING`, `APPROVED`, `REJECTED` ou `SUSPENDED`. `User.isPlatformAdmin` identifica o administrador.
 - **Professores:** `Teacher` com `schoolId`, `name`, `email`, `area`, `stage` e `archivedAt`. Único por `(schoolId, email)`, com e-mail normalizado.
 - **Instrumento:** `Instrument` (versão), `InstrumentSection` (construto ou seção) e `Question` (tipo, texto e ordem). São dados globais, criados por seed.
-- **Rodada:** `Round` com `schoolId`, `instrumentId`, número único por escola, título, status, `closesAt` e `inviteMessage`.
+- **Rodada:** `Round` com `schoolId`, `instrumentId`, número único por escola, título, status, `closesAt`, `inviteMessage` e `autoReminders`.
 - **Convite:** `Invitation` com `roundId`, `schoolId`, `teacherId`, `tokenVersion`, `status`, `lastReminderAt`, além de cópias de área e etapa no momento do envio. Único por `(roundId, teacherId)`.
 - **Preenchimento:** `Submission` com `invitationId`, `status` (`DRAFT`, `SUBMITTED` ou `SUPERSEDED`), `consentAt`, `consentVersion`, `startedAt` e `submittedAt`. Cada novo envio final substitui o anterior na mesma transação.
 - **Resposta:** `Answer` com `submissionId`, `questionId`, `scaleValue Decimal(2,1)` e `textValue`. Único por `(submissionId, questionId)`.
@@ -199,21 +204,24 @@ Garantias no banco:
 - Esse link só dá acesso ao próprio convite. Não é sessão e nunca alcança rotas do gestor.
 - Toda operação do gestor passa por um `requireManager()` central, que devolve o `schoolId` da sessão. Os services exigem `schoolId` em todas as consultas.
 - A tela do administrador passa por um `requirePlatformAdmin()` central.
-- Nenhuma rota aceita destinatário de e-mail vindo do cliente.
+- O convite para a gestão usa um link assinado do mesmo jeito, com o id e a validade do convite. O link nunca é gravado: ele é gerado de novo a cada envio.
+- Nenhuma rota aceita destinatário de e-mail vindo do cliente, menos o convite para a gestão, limitado a 20 por hora em cada escola e a 3 por hora para o mesmo destinatário.
+- A tarefa diária dos lembretes só roda com o segredo `CRON_SECRET`, que a Vercel manda no cabeçalho.
 - Toda entrada é validada com Zod.
 - Mensagens de login e de recuperação de senha não revelam se o e-mail existe.
 - Login, recuperação de senha e questionário têm limite de tentativas. O login tem dois: por endereço IP e por conta. O da conta vale também para e-mails sem cadastro, e redefinir a senha o libera.
 - Logs nunca incluem tokens, senhas ou respostas. De um erro inesperado, registram só o tipo, o código e o lugar, porque a mensagem pode trazer dados pessoais.
 - Cada exportação fica registrada em `AuditLog`, com quem baixou, o arquivo e a rodada ou o professor.
-- As páginas com link de professor, de confirmação de e-mail e de redefinição de senha usam `Referrer-Policy: no-referrer`.
+- As páginas com link de professor, de convite para a gestão, de confirmação de e-mail e de redefinição de senha usam `Referrer-Policy: no-referrer`.
 - Testes automáticos verificam o isolamento entre escolas em cada operação.
 
 ## E-mail
 
 - Limite: o Gmail tem cota diária (cerca de 500 envios em contas comuns; confirmar para a conta usada). A tela de envio avisa quando o lote se aproxima desse limite.
 - Fila: os e-mails entram primeiro em `EmailOutbox`, menos os de confirmação e de redefinição de senha, que saem direto porque o link é uma credencial. A tela de envio processa em lotes curtos, para respeitar o tempo máximo das funções da Vercel, e mostra o progresso. Falhas ficam visíveis e podem ser reenviadas.
-- Sem cron: o encerramento por data é verificado nas leituras e gravações, comparando `closesAt` com o horário atual.
-- Remetente: o nome da escola aparece no nome do remetente, e o e-mail do gestor entra como `Reply-To`.
+- Tarefa diária: uma só, para os lembretes automáticos. Ela respeita a cota do dia e o tempo máximo da função, e o que não couber sai na execução seguinte ou pelo botão "Continuar envio". A Vercel pode pular ou repetir uma execução: a próxima recupera a que faltou, e a repetida não envia de novo.
+- O encerramento por data não depende da tarefa: é verificado nas leituras e gravações, comparando `closesAt` com o horário atual.
+- Remetente: o nome da escola aparece no nome do remetente, e o e-mail de quem enviou entra como `Reply-To`. Se essa pessoa saiu da gestão, entra o de quem está nela há mais tempo.
 - Provedor: o envio fica atrás de uma interface, para permitir a troca por um serviço transacional sem mudar o resto.
 
 ## Preparação para o agente futuro

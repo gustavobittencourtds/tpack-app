@@ -1,6 +1,6 @@
 export type EffectiveRoundStatus = "DRAFT" | "OPEN" | "CLOSED";
 
-/** Não há tarefa agendada: passado o prazo, a rodada aberta já conta como encerrada. */
+/** Encerrar não depende da tarefa diária: passado o prazo, a rodada aberta já conta como encerrada. */
 export function effectiveRoundStatus(
   round: { status: EffectiveRoundStatus; closesAt: Date },
   now = new Date(),

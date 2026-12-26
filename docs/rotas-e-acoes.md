@@ -1,10 +1,10 @@
 # Rotas e ações do servidor
 
-A v2 não tem uma API REST como a v1. As telas chamam o servidor por **server actions** (funções em `src/modules/*/actions.ts`), e só três **rotas** respondem a requisições diretas. Este documento lista todas, com quem pode chamar cada uma e o que ela faz.
+A v2 não tem uma API REST como a v1. As telas chamam o servidor por **server actions** (funções em `src/modules/*/actions.ts`), e só quatro **rotas** respondem a requisições diretas. Este documento lista todas, com quem pode chamar cada uma e o que ela faz.
 
 ## Regras que valem para todas
 
-- **Acesso primeiro:** a primeira linha de cada action ou rota confere quem chamou. Gestor usa `requireManager()`, administrador usa `requirePlatformAdmin()`, e o questionário confere o link assinado.
+- **Acesso primeiro:** a primeira linha de cada action ou rota confere quem chamou. Gestor usa `requireManager()`, administrador usa `requirePlatformAdmin()`, o questionário e o convite para a gestão conferem o link assinado, e a tarefa agendada confere o `CRON_SECRET`.
 - **Escola vem da sessão:** o `schoolId` vem sempre de `requireManager()`. Nenhuma action aceita um id de escola vindo do navegador.
 - **Validação:** toda entrada passa pelo Zod antes do service. Ids aceitam até 64 caracteres.
 - **Erros:** um `AppError` vira a mensagem dele na tela. Qualquer outro erro vira "Não foi possível concluir agora. Tente novamente.", e o log registra só o tipo, o código e o lugar do erro (`errorSummary`), sem a mensagem, que pode trazer dados pessoais.
@@ -23,6 +23,9 @@ A v2 não tem uma API REST como a v1. As telas chamam o servidor por **server ac
 | `GET`         | `/rodadas/[id]/exportar/relatorio.pdf`     | Gestor da escola da rodada    | Relatório completo da rodada. Respeita os filtros.                       |
 | `GET`         | `/professores/[id]/exportar/respostas.csv` | Gestor da escola do professor | Histórico do professor em todas as rodadas.                              |
 | `GET`         | `/professores/[id]/exportar/respostas.pdf` | Gestor da escola do professor | O mesmo histórico, em PDF.                                               |
+| `GET`         | `/api/cron/lembretes`                      | Vercel, com o `CRON_SECRET`   | Envia os lembretes automáticos do dia.                                   |
+
+A rota dos lembretes roda uma vez por dia, às 12h UTC (9h em Brasília), no horário definido em `vercel.json`. Sem o segredo, devolve `401`. A resposta traz só quantidades: `queued`, `processed` e `waiting`.
 
 As rotas de exportação devolvem `404` para id inválido, arquivo desconhecido ou rodada e professor de outra escola, e mandam para `/entrar` quem não entrou. Os arquivos saem com `Cache-Control: private, no-store`, porque têm dados pessoais. Cada arquivo entregue grava `DATA_EXPORTED` em `AuditLog`, menos o dicionário, que não tem dados de ninguém.
 
@@ -69,6 +72,16 @@ Os limites da tabela valem por endereço IP e ficam no banco, na tabela `RateLim
 | --------------------- | ----------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `updateProfileAction` | Quem entrou | Nome e, para gestores aprovados, nome da escola | Salva o nome da pessoa e o da escola dela. O e-mail não muda. Quem não é gestor aprovado e envia nome de escola é redirecionado sem salvar nada. |
 
+### Gestão da escola (`src/modules/managers/actions.ts`)
+
+| Action                      | Quem pode                 | Recebe                                                               | O que faz                                                                                                                                             |
+| --------------------------- | ------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inviteManagerAction`       | Gestor                    | E-mail (`inviteEmail`)                                               | Convida uma pessoa para a gestão. A resposta não diz se o e-mail já tem conta ou outra escola. Limite de 20 por hora por escola e 3 por destinatário. |
+| `resendManagerInviteAction` | Gestor                    | `inviteId`                                                           | Envia um link novo, com mais 7 dias, e invalida o anterior. Conta nos mesmos limites.                                                                 |
+| `cancelManagerInviteAction` | Gestor                    | `inviteId`                                                           | Cancela o convite. O link deixa de valer.                                                                                                             |
+| `removeManagerAction`       | Gestor                    | `userId`                                                             | Tira o acesso de outra pessoa da gestão, na hora. Ninguém remove a si.                                                                                |
+| `acceptManagerInviteAction` | Quem tem o link do e-mail | Token assinado e, para quem não tem conta, nome, senha e confirmação | Liga a pessoa à escola e, se for o caso, cria a conta. O e-mail vem do convite, nunca do formulário. Limite de 20 a cada 15 minutos por IP.           |
+
 ### Professores (`src/modules/teachers/actions.ts`)
 
 | Action                 | Quem pode | Recebe                         | O que faz                                                                                                |
@@ -83,17 +96,18 @@ Os limites da tabela valem por endereço IP e ficam no banco, na tabela `RateLim
 
 ### Rodadas (`src/modules/rounds/actions.ts`)
 
-| Action                   | Quem pode | Recebe                                          | O que faz                                                                                                                                             |
-| ------------------------ | --------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `saveRoundAction`        | Gestor    | Título, prazo, mensagem, professores e `intent` | Salva o rascunho. Com `intent=send`, abre a rodada e leva à tela de envio.                                                                            |
-| `deleteDraftAction`      | Gestor    | `roundId`                                       | Exclui um rascunho.                                                                                                                                   |
-| `processEmailsAction`    | Gestor    | `roundId`                                       | Envia um lote de 5 e-mails e devolve o progresso. A tela chama de novo até acabar. Em caso de falha, devolve `null`, e a tela mostra o erro genérico. |
-| `closeRoundAction`       | Gestor    | `roundId`                                       | Encerra a rodada antes do prazo.                                                                                                                      |
-| `extendRoundAction`      | Gestor    | `roundId` e novo prazo                          | Muda o prazo e reabre a rodada, se estava encerrada.                                                                                                  |
-| `remindPendingAction`    | Gestor    | `roundId`                                       | Envia lembrete a quem não respondeu. Um lembrete por hora, no máximo.                                                                                 |
-| `addTeachersAction`      | Gestor    | `roundId` e professores                         | Convida mais professores para uma rodada aberta.                                                                                                      |
-| `cancelInvitationAction` | Gestor    | `invitationId`                                  | Cancela um convite ainda não respondido. O link deixa de valer.                                                                                       |
-| `resendInvitationAction` | Gestor    | `invitationId`                                  | Envia um link novo e invalida o anterior. Para quem já respondeu, permite responder de novo, mantendo a resposta antiga até o novo envio.             |
+| Action                   | Quem pode | Recebe                                                                 | O que faz                                                                                                                                             |
+| ------------------------ | --------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saveRoundAction`        | Gestor    | Título, prazo, mensagem, lembretes automáticos, professores e `intent` | Salva o rascunho. Com `intent=send`, abre a rodada e leva à tela de envio.                                                                            |
+| `deleteDraftAction`      | Gestor    | `roundId`                                                              | Exclui um rascunho.                                                                                                                                   |
+| `processEmailsAction`    | Gestor    | `roundId`                                                              | Envia um lote de 5 e-mails e devolve o progresso. A tela chama de novo até acabar. Em caso de falha, devolve `null`, e a tela mostra o erro genérico. |
+| `closeRoundAction`       | Gestor    | `roundId`                                                              | Encerra a rodada antes do prazo.                                                                                                                      |
+| `extendRoundAction`      | Gestor    | `roundId` e novo prazo                                                 | Muda o prazo e reabre a rodada, se estava encerrada.                                                                                                  |
+| `remindPendingAction`    | Gestor    | `roundId`                                                              | Envia lembrete a quem não respondeu. Um lembrete por hora, no máximo.                                                                                 |
+| `setAutoRemindersAction` | Gestor    | `roundId` e `enabled` (`1` ou `0`)                                     | Liga ou desliga os lembretes automáticos de uma rodada aberta.                                                                                        |
+| `addTeachersAction`      | Gestor    | `roundId` e professores                                                | Convida mais professores para uma rodada aberta.                                                                                                      |
+| `cancelInvitationAction` | Gestor    | `invitationId`                                                         | Cancela um convite ainda não respondido. O link deixa de valer.                                                                                       |
+| `resendInvitationAction` | Gestor    | `invitationId`                                                         | Envia um link novo e invalida o anterior. Para quem já respondeu, permite responder de novo, mantendo a resposta antiga até o novo envio.             |
 
 Todos os envios respeitam a cota diária de 450 e-mails, somando todas as escolas.
 

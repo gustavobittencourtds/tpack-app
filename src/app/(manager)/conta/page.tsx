@@ -11,7 +11,7 @@ export default async function AccountPage() {
     <AccountView
       userId={manager.userId}
       isPlatformAdmin={manager.isPlatformAdmin}
-      schoolName={manager.schoolName}
+      school={{ id: manager.schoolId, name: manager.schoolName }}
     />
   );
 }

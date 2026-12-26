@@ -21,6 +21,12 @@ const MESSAGES = {
   },
 };
 
+/** Quem saiu da gestão de uma escola continua com a conta, mas sem acesso a nada. */
+const NO_SCHOOL = {
+  title: "Conta sem escola",
+  text: "A sua conta não está ligada a nenhuma escola. Para voltar a ter acesso, peça um convite à gestão da escola.",
+};
+
 export default async function PendingApprovalPage() {
   const session = await getCurrentSession();
   if (!session) redirect("/entrar");
@@ -30,8 +36,9 @@ export default async function PendingApprovalPage() {
   if (homePath !== "/aguardando-aprovacao") redirect(homePath);
 
   const status = access.school?.status;
-  const { title, text } =
-    MESSAGES[status === "REJECTED" || status === "SUSPENDED" ? status : "PENDING"];
+  const { title, text } = access.school
+    ? MESSAGES[status === "REJECTED" || status === "SUSPENDED" ? status : "PENDING"]
+    : NO_SCHOOL;
 
   return (
     <div className="flex flex-col items-start gap-4">

@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearEmails, extractLink, readEmails } from "@tests/support/emails";
-import { createManager, createTeachers, resetDatabase, testDb } from "@tests/support/factories";
+import {
+  addManager,
+  createManager,
+  createTeachers,
+  resetDatabase,
+  testDb,
+} from "@tests/support/factories";
 import { deliverEmail } from "@/modules/email/service";
 import { resolveInvitationLink } from "@/modules/invitations/service";
+import { loadSurvey } from "@/modules/survey/service";
 import { archiveTeacher, deleteTeacher } from "@/modules/teachers/service";
 import { parseDeadline, toDateInputValue, type RoundInput } from "./schemas";
 import {
@@ -12,6 +19,7 @@ import {
   deleteDraftRound,
   extendRound,
   getRoundDetail,
+  getRoundToRepeat,
   listRounds,
   openRound,
   processRoundEmails,
@@ -23,7 +31,14 @@ import {
 const FUTURE = parseDeadline(toDateInputValue(new Date(Date.now() + 7 * 86_400_000))) as Date;
 
 function input(teacherIds: string[], overrides: Partial<RoundInput> = {}): RoundInput {
-  return { title: null, closesAt: FUTURE, inviteMessage: null, teacherIds, ...overrides };
+  return {
+    title: null,
+    closesAt: FUTURE,
+    inviteMessage: null,
+    autoReminders: false,
+    teacherIds,
+    ...overrides,
+  };
 }
 
 async function setup(teacherCount = 3) {
@@ -717,6 +732,65 @@ describe("lembretes", () => {
     await expect(remindPendingTeachers(context.schoolId, context.userId, roundId)).rejects.toThrow(
       "já responderam",
     );
+  });
+});
+
+describe("repetir rodada", () => {
+  it("aproveita mensagem, lembretes e quem continua ativo, sem gravar nada", async () => {
+    const context = await setup(4);
+    const [kept, archived, cancelled, deleted] = context.teachers;
+    const roundId = await openedRound(context, {
+      title: "Início do ano",
+      inviteMessage: "Contamos com você!",
+      autoReminders: true,
+    });
+    await cancelInvitation(
+      context.schoolId,
+      context.userId,
+      (await invitationOf(roundId, String(cancelled?.id))).id,
+    );
+    await answer((await invitationOf(roundId, String(deleted?.id))).id);
+    for (const teacher of [archived, deleted]) {
+      await archiveTeacher(context.schoolId, context.userId, String(teacher?.id));
+    }
+    await deleteTeacher(context.schoolId, context.userId, String(deleted?.id));
+
+    expect(await getRoundToRepeat(context.schoolId, roundId)).toEqual({
+      label: "Rodada 1 · Início do ano",
+      inviteMessage: "Contamos com você!",
+      autoReminders: true,
+      teacherIds: [kept?.id],
+      unavailableCount: 2,
+    });
+    expect(await testDb.round.count()).toBe(1);
+  });
+
+  it("não vale para rascunho nem para rodada de outra escola", async () => {
+    const context = await setup(1);
+    const other = await createManager();
+    const roundId = await openedRound(context);
+    const draftId = await saveDraftRound(context.schoolId, context.userId, input([]));
+
+    expect(await getRoundToRepeat(other.school.id, roundId)).toBeNull();
+    expect(await getRoundToRepeat(context.schoolId, draftId)).toBeNull();
+  });
+});
+
+describe("contato da rodada", () => {
+  it("passa para quem está na gestão quando a pessoa que criou sai dela", async () => {
+    const context = await setup(1);
+    await addManager(context.schoolId, { email: "nova-gestao@example.com" });
+    const roundId = await openedRound(context);
+    await drainQueue(context.schoolId, roundId);
+    const token = tokenOf(linkFor(String(context.teachers[0]?.email)));
+    const contact = async () => {
+      const { view } = await loadSurvey(token);
+      return view.state === "available" ? view.contactEmail : null;
+    };
+
+    expect(await contact()).toBe(context.userEmail);
+    await testDb.schoolMember.delete({ where: { userId: context.userId } });
+    expect(await contact()).toBe("nova-gestao@example.com");
   });
 });
 

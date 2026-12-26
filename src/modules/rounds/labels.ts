@@ -13,3 +13,6 @@ export const RESPONSE_LABELS: Record<ResponseStatus, string> = {
   SUBMITTED: "Respondeu",
   REOPENED: "Nova resposta pedida",
 };
+
+export const AUTO_REMINDER_HINT =
+  "Um e-mail 3 dias antes do encerramento e outro na véspera, pela manhã, só para quem ainda não respondeu.";

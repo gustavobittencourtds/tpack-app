@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { getRoundContactEmail } from "@/modules/access/service";
 import {
   deliverableRoundEmailsWhere,
   deliverEmail,
@@ -8,8 +9,9 @@ import {
   ROUND_EMAIL_TYPES,
 } from "@/modules/email/service";
 import type { RoundEmailPayload } from "@/modules/email/templates";
-import type { RoundInput } from "./schemas";
-import { effectiveRoundStatus, responseStatus, type ResponseStatus } from "./status";
+import { isAutoReminderDue, nextAutoReminder } from "./auto-reminders";
+import { toDateInputValue, type RoundInput } from "./schemas";
+import { effectiveRoundStatus, responseStatus, roundLabel, type ResponseStatus } from "./status";
 
 // Toda função exige schoolId, que vem de requireManager() e nunca do navegador.
 
@@ -32,18 +34,24 @@ function roundNotOpen() {
 
 async function emailContext(
   tx: Prisma.TransactionClient,
-  round: { schoolId: string; closesAt: Date; inviteMessage: string | null },
-  actorUserId: string,
+  round: {
+    schoolId: string;
+    closesAt: Date;
+    inviteMessage: string | null;
+    createdById: string | null;
+  },
+  actorUserId: string | null,
 ): Promise<RoundEmailPayload> {
-  const [school, actor] = await Promise.all([
+  const [school, replyTo] = await Promise.all([
     tx.school.findUniqueOrThrow({ where: { id: round.schoolId }, select: { name: true } }),
-    tx.user.findUnique({ where: { id: actorUserId }, select: { email: true } }),
+    // Sem ninguém clicando, como no lembrete automático, responde quem criou a rodada.
+    getRoundContactEmail(tx, round.schoolId, actorUserId ?? round.createdById),
   ]);
   return {
     schoolName: school.name,
     closesAt: round.closesAt.toISOString(),
     message: round.inviteMessage,
-    replyTo: actor?.email ?? null,
+    replyTo,
   };
 }
 
@@ -71,6 +79,7 @@ export async function saveDraftRound(
       title: input.title,
       closesAt: input.closesAt,
       inviteMessage: input.inviteMessage,
+      autoReminders: input.autoReminders,
     };
 
     let id = roundId;
@@ -442,44 +451,111 @@ export async function remindPendingTeachers(
       );
     }
 
-    const candidates = await tx.invitation.findMany({
-      where: {
-        roundId,
-        schoolId,
-        cancelledAt: null,
-        teacher: { archivedAt: null },
-      },
-      select: {
-        id: true,
-        cancelledAt: true,
-        reopenedAt: true,
-        teacher: { select: { email: true } },
-        submissions: { select: { status: true } },
-      },
-    });
-    const pending = candidates.filter((invitation) => responseStatus(invitation) !== "SUBMITTED");
+    const pending = await findPendingInvitations(tx, { roundId, schoolId });
     if (pending.length === 0) {
       throw new AppError("NOTHING_TO_REMIND", "Todos os professores já responderam.");
     }
 
     await tx.round.update({ where: { id: roundId }, data: { lastReminderAt: new Date() } });
-    await enqueueRoundEmails(
-      tx,
-      "ROUND_REMINDER",
-      schoolId,
-      await emailContext(tx, round, actorUserId),
-      pending.map(({ id, teacher }) => ({ invitationId: id, email: String(teacher?.email) })),
-    );
-    await tx.auditLog.create({
-      data: {
-        action: "ROUND_REMINDER_SENT",
-        actorUserId,
-        schoolId,
-        metadata: { roundId, invitations: pending.length },
-      },
-    });
+    await enqueueReminders(tx, round, pending, actorUserId);
     return pending.length;
   }, TRANSACTION_OPTIONS);
+}
+
+/**
+ * Lembrete da tarefa diária. Só vai para quem recebeu o convite antes de hoje, e uma rodada em que
+ * todos responderam não conta como lembrada.
+ */
+export async function remindAutomatically(schoolId: string, roundId: string, now: Date) {
+  return db.$transaction(async (tx) => {
+    const round = await requireOpenRound(tx, schoolId, roundId);
+    // Outra execução, ou alguém da gestão, pode ter lembrado desde que a tarefa listou as rodadas.
+    if (!isAutoReminderDue(round, now)) return 0;
+
+    const pending = await findPendingInvitations(tx, {
+      roundId,
+      schoolId,
+      deliveryStatus: "SENT",
+      lastSentAt: { lt: new Date(`${toDateInputValue(now)}T00:00:00-03:00`) },
+      emails: { none: { type: "ROUND_REMINDER", status: { in: ["PENDING", "SENDING"] } } },
+    });
+    if (pending.length === 0) return 0;
+
+    // Só uma execução passa, mesmo que a Vercel dispare a tarefa duas vezes ao mesmo tempo.
+    const { count } = await tx.round.updateMany({
+      where: { id: roundId, schoolId, autoReminders: true, lastReminderAt: round.lastReminderAt },
+      data: { lastReminderAt: now },
+    });
+    if (count === 0) return 0;
+
+    await enqueueReminders(tx, round, pending, null);
+    return pending.length;
+  }, TRANSACTION_OPTIONS);
+}
+
+async function findPendingInvitations(
+  tx: Prisma.TransactionClient,
+  where: Prisma.InvitationWhereInput & { roundId: string; schoolId: string },
+) {
+  const candidates = await tx.invitation.findMany({
+    where: { ...where, cancelledAt: null, teacher: { archivedAt: null } },
+    select: {
+      id: true,
+      cancelledAt: true,
+      reopenedAt: true,
+      teacher: { select: { email: true } },
+      submissions: { select: { status: true } },
+    },
+  });
+  return candidates.filter((invitation) => responseStatus(invitation) !== "SUBMITTED");
+}
+
+/** Sem actorUserId, o registro fica como lembrete automático. */
+async function enqueueReminders(
+  tx: Prisma.TransactionClient,
+  round: Prisma.RoundGetPayload<object>,
+  pending: Awaited<ReturnType<typeof findPendingInvitations>>,
+  actorUserId: string | null,
+) {
+  await enqueueRoundEmails(
+    tx,
+    "ROUND_REMINDER",
+    round.schoolId,
+    await emailContext(tx, round, actorUserId),
+    pending.map(({ id, teacher }) => ({ invitationId: id, email: String(teacher?.email) })),
+  );
+  await tx.auditLog.create({
+    data: {
+      action: "ROUND_REMINDER_SENT",
+      actorUserId,
+      schoolId: round.schoolId,
+      metadata: {
+        roundId: round.id,
+        invitations: pending.length,
+        ...(!actorUserId && { automatic: true }),
+      },
+    },
+  });
+}
+
+export async function setAutoReminders(
+  schoolId: string,
+  actorUserId: string,
+  roundId: string,
+  isEnabled: boolean,
+) {
+  await db.$transaction(async (tx) => {
+    await requireOpenRound(tx, schoolId, roundId);
+    await tx.round.update({ where: { id: roundId }, data: { autoReminders: isEnabled } });
+    await tx.auditLog.create({
+      data: {
+        action: isEnabled ? "ROUND_AUTO_REMINDERS_ON" : "ROUND_AUTO_REMINDERS_OFF",
+        actorUserId,
+        schoolId,
+        metadata: { roundId },
+      },
+    });
+  });
 }
 
 function summarize(invitations: { cancelledAt: Date | null; submissions: { status: string }[] }[]) {
@@ -570,6 +646,8 @@ export async function getRoundDetail(schoolId: string, roundId: string) {
     openedAt: round.openedAt,
     inviteMessage: round.inviteMessage,
     lastReminderAt: round.lastReminderAt,
+    autoReminders: round.autoReminders,
+    nextAutoReminderAt: round.autoReminders ? nextAutoReminder(round) : null,
     pendingEmails,
     invitations: rows,
     ...summarize(round.invitations),
@@ -580,6 +658,35 @@ export async function listTeachersForRound(schoolId: string) {
   return db.teacher.findMany({
     where: { schoolId, archivedAt: null },
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, email: true },
+    select: { id: true, name: true, email: true, area: true, stage: true },
   });
+}
+
+/** O que uma rodada nova aproveita de outra já enviada. Nada é gravado até salvar ou enviar. */
+export async function getRoundToRepeat(schoolId: string, roundId: string) {
+  const round = await db.round.findFirst({
+    where: { id: roundId, schoolId, status: { not: "DRAFT" } },
+    select: {
+      number: true,
+      title: true,
+      inviteMessage: true,
+      autoReminders: true,
+      invitations: {
+        where: { cancelledAt: null },
+        select: { teacher: { select: { id: true, archivedAt: true } } },
+      },
+    },
+  });
+  if (!round) return null;
+
+  const teacherIds = round.invitations.flatMap(({ teacher }) =>
+    teacher && !teacher.archivedAt ? [teacher.id] : [],
+  );
+  return {
+    label: roundLabel(round),
+    inviteMessage: round.inviteMessage,
+    autoReminders: round.autoReminders,
+    teacherIds,
+    unavailableCount: round.invitations.length - teacherIds.length,
+  };
 }

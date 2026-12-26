@@ -96,7 +96,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                 <div className="min-w-0 flex-[1_1_280px]">
                   <p className="font-semibold">{school.name}</p>
                   <p className="text-muted mt-1 wrap-break-word">
-                    {school.managerName} · {school.managerEmail}
+                    {school.managers.map(({ name, email }) => `${name} · ${email}`).join(", ")}
                   </p>
                   <p className="text-muted mt-1 text-sm">
                     Solicitado em {formatDateTime(school.createdAt)}
@@ -158,9 +158,12 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
                 >
                   <div className="min-w-0 flex-[1_1_280px]">
                     <p className="font-semibold">{school.name}</p>
-                    <p className="text-muted mt-1 wrap-break-word">{school.managerEmail}</p>
+                    <p className="text-muted mt-1 wrap-break-word">
+                      {school.managers.map(({ email }) => email).join(", ") ||
+                        "Sem ninguém na gestão"}
+                    </p>
                     <p className="text-muted mt-1 text-sm">
-                      {school.managerEmail === admin.userEmail
+                      {school.id === admin.school?.id
                         ? "Sua escola, criada"
                         : STATUS_LABELS[school.status]}
                       {school.reviewedAt && ` em ${formatDateTime(school.reviewedAt)}`}

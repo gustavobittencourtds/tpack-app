@@ -1,38 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { idleState } from "@/lib/action-state";
 import { saveRoundAction } from "./actions";
-
-export interface SelectableTeacher {
-  id: string;
-  name: string;
-  email: string;
-}
+import { AUTO_REMINDER_HINT } from "./labels";
+import { TeacherPicker, type SelectableTeacher } from "./teacher-picker";
 
 interface RoundFormProps {
   teachers: SelectableTeacher[];
   remainingDailyEmails: number;
   defaultClosesAt: string;
-  round?: {
-    id: string;
-    title: string | null;
-    closesAt: string;
+  /** Com id, edita o rascunho. Sem id, só preenche uma rodada nova, como ao repetir outra. */
+  initial?: {
+    id?: string;
+    title?: string | null;
+    closesAt?: string;
     inviteMessage: string | null;
+    autoReminders: boolean;
     teacherIds: string[];
   };
 }
@@ -45,51 +34,12 @@ export function RoundForm({
   teachers,
   remainingDailyEmails,
   defaultClosesAt,
-  round,
+  initial,
 }: RoundFormProps) {
   const [state, action, isPending] = useActionState(saveRoundAction, idleState);
-  const [selected, setSelected] = useState(() => new Set(round?.teacherIds ?? []));
-  const [search, setSearch] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  // O que foi digitado antes de a página ficar interativa não dispara onChange. Sem isto, o filtro
-  // pareceria aplicado no campo, e "Selecionar todos" pegaria todos os professores.
-  useEffect(() => {
-    if (searchRef.current?.value) setSearch(searchRef.current.value);
-  }, []);
+  const [selected, setSelected] = useState(() => new Set(initial?.teacherIds));
 
   const fieldErrors = state.status === "error" ? state.fieldErrors : undefined;
-
-  const visibleIds = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return new Set(
-      teachers
-        .filter(
-          (teacher) =>
-            teacher.name.toLowerCase().includes(term) || teacher.email.toLowerCase().includes(term),
-        )
-        .map((teacher) => teacher.id),
-    );
-  }, [search, teachers]);
-
-  function toggle(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
-
-  function setVisible(isSelected: boolean) {
-    setSelected((current) => {
-      const next = new Set(current);
-      for (const id of visibleIds) {
-        if (isSelected) next.add(id);
-        else next.delete(id);
-      }
-      return next;
-    });
-  }
 
   // Enviar pelo evento mantém o que foi digitado quando o servidor devolve erros.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -108,7 +58,7 @@ export function RoundForm({
           {state.message}
         </Alert>
       )}
-      {round && <input type="hidden" name="roundId" value={round.id} />}
+      {initial?.id && <input type="hidden" name="roundId" value={initial.id} />}
 
       <section className="border-line bg-surface flex flex-col gap-5 rounded-[18px] border p-4 sm:p-6">
         <h2 className="text-2xl">Dados da rodada</h2>
@@ -117,7 +67,7 @@ export function RoundForm({
             label="Título (opcional)"
             name="title"
             maxLength={120}
-            defaultValue={round?.title ?? ""}
+            defaultValue={initial?.title ?? ""}
             hint="O número da rodada é definido no envio."
             error={fieldErrors?.title}
           />
@@ -126,7 +76,7 @@ export function RoundForm({
             name="closesAt"
             type="date"
             required
-            defaultValue={round?.closesAt ?? defaultClosesAt}
+            defaultValue={initial?.closesAt ?? defaultClosesAt}
             hint="O link vale até o fim deste dia, e o prazo pode ser prorrogado."
             error={fieldErrors?.closesAt}
           />
@@ -137,7 +87,7 @@ export function RoundForm({
               name="inviteMessage"
               rows={3}
               maxLength={1000}
-              defaultValue={round?.inviteMessage ?? ""}
+              defaultValue={initial?.inviteMessage ?? ""}
               aria-describedby="inviteMessage-descricao"
               className="border-line-strong bg-surface w-full rounded-xl border px-3.5 py-3 text-base"
             />
@@ -145,6 +95,21 @@ export function RoundForm({
               Aparece no e-mail, junto com o modelo padrão do convite.
             </p>
           </div>
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              name="autoReminders"
+              defaultChecked={initial?.autoReminders ?? true}
+              aria-describedby="autoReminders-descricao"
+              className="accent-primary mt-0.5 size-5 shrink-0"
+            />
+            <span>
+              <span className="block font-medium">Enviar lembretes automáticos</span>
+              <span id="autoReminders-descricao" className="text-muted mt-0.5 block text-sm">
+                {AUTO_REMINDER_HINT}
+              </span>
+            </span>
+          </label>
         </div>
       </section>
 
@@ -161,61 +126,12 @@ export function RoundForm({
               </Link>
             </p>
           ) : (
-            <>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="min-w-0 flex-[1_1_260px]">
-                  <Label htmlFor="busca">Filtrar por nome ou e-mail</Label>
-                  <Input
-                    id="busca"
-                    type="search"
-                    className="mt-1.5"
-                    ref={searchRef}
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => setVisible(true)}>
-                    Selecionar todos
-                  </Button>
-                  <Button variant="ghost" onClick={() => setVisible(false)}>
-                    Limpar
-                  </Button>
-                </div>
-              </div>
-              <p className="font-semibold" role="status">
-                {selected.size === 0
-                  ? "Nenhum professor selecionado"
-                  : selected.size === 1
-                    ? "1 professor selecionado"
-                    : `${selected.size} professores selecionados`}
-              </p>
-              {fieldErrors?.teacherIds && (
-                <p className="text-danger text-sm">{fieldErrors.teacherIds}</p>
-              )}
-              <ul className="border-line max-h-120 overflow-y-auto rounded-xl border">
-                {teachers.map((teacher) => (
-                  <li key={teacher.id} hidden={!visibleIds.has(teacher.id)}>
-                    <label className="border-line hover:bg-page flex min-h-11 cursor-pointer items-center gap-3 border-b px-4 py-2.5">
-                      <input
-                        type="checkbox"
-                        name="teacherIds"
-                        value={teacher.id}
-                        checked={selected.has(teacher.id)}
-                        onChange={() => toggle(teacher.id)}
-                        className="accent-primary size-5 shrink-0"
-                      />
-                      <span className="min-w-0">
-                        <span className="block font-medium wrap-break-word">{teacher.name}</span>
-                        <span className="text-muted block text-sm wrap-break-word">
-                          {teacher.email}
-                        </span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <TeacherPicker
+              teachers={teachers}
+              selected={selected}
+              onChange={setSelected}
+              error={fieldErrors?.teacherIds}
+            />
           )}
         </div>
       </fieldset>

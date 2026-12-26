@@ -1,5 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
+import { parseSignedToken, safeEqual, signLink } from "@/lib/signed-link";
 
 /**
  * O link é derivado do convite e da versão, em vez de ser guardado no banco. Assim, um vazamento
@@ -7,9 +7,7 @@ import { env } from "@/lib/env";
  * invalida os anteriores.
  */
 function sign(invitationId: string, version: number) {
-  return createHmac("sha256", env.INVITATION_LINK_SECRET)
-    .update(`${invitationId}.${version}`)
-    .digest("base64url");
+  return signLink(`${invitationId}.${version}`);
 }
 
 export function createInvitationToken(invitationId: string, version: number) {
@@ -21,12 +19,10 @@ export function invitationLink(invitationId: string, version: number) {
 }
 
 export function parseInvitationToken(token: string) {
-  const match = /^([A-Za-z0-9]{1,64})\.([A-Za-z0-9_-]{1,128})$/.exec(token);
-  return match ? { invitationId: String(match[1]), signature: String(match[2]) } : null;
+  const parsed = parseSignedToken(token);
+  return parsed && { invitationId: parsed.id, signature: parsed.signature };
 }
 
 export function signatureMatches(invitationId: string, version: number, signature: string) {
-  const expected = Buffer.from(sign(invitationId, version));
-  const received = Buffer.from(signature);
-  return expected.length === received.length && timingSafeEqual(expected, received);
+  return safeEqual(sign(invitationId, version), signature);
 }

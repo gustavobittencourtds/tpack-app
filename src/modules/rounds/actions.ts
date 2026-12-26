@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { validationErrorState, type ActionState } from "@/lib/action-state";
+import { idleState, validationErrorState, type ActionState } from "@/lib/action-state";
 import { requireManager } from "@/lib/auth/guards";
 import { AppError, errorSummary } from "@/lib/errors";
 import { deadlineSchema, idListSchema, idSchema, roundSchema } from "./schemas";
@@ -17,6 +17,7 @@ import {
   remindPendingTeachers,
   resendInvitation,
   saveDraftRound,
+  setAutoReminders,
 } from "./service";
 
 const GENERIC_ERROR = "Não foi possível concluir agora. Tente novamente.";
@@ -38,6 +39,7 @@ export async function saveRoundAction(
     closesAt: formData.get("closesAt") ?? "",
     inviteMessage: formData.get("inviteMessage") ?? "",
     teacherIds: formData.getAll("teacherIds"),
+    autoReminders: formData.get("autoReminders") === "on",
   });
   if (!parsed.success) return validationErrorState(parsed.error);
 
@@ -162,6 +164,27 @@ export async function remindPendingAction(
 
   revalidatePath(`/rodadas/${roundId.data}`);
   redirect(`/rodadas/${roundId.data}?aba=professores&enviar=1`);
+}
+
+export async function setAutoRemindersAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const manager = await requireManager();
+
+  const roundId = idSchema.safeParse(formData.get("roundId"));
+  if (!roundId.success) return { status: "error", message: GENERIC_ERROR };
+
+  try {
+    const isEnabled = formData.get("enabled") === "1";
+    await setAutoReminders(manager.schoolId, manager.userId, roundId.data, isEnabled);
+  } catch (error) {
+    return toErrorState(error);
+  }
+
+  revalidatePath(`/rodadas/${roundId.data}`);
+  // A própria tela mostra a nova situação, então não há aviso de sucesso.
+  return idleState;
 }
 
 export async function addTeachersAction(

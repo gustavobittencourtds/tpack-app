@@ -28,6 +28,7 @@ enum EmailType {
   SURVEY_CONFIRMATION
   SCHOOL_SUSPENDED
   SCHOOL_REACTIVATED
+  MANAGER_INVITATION
 }
 
 enum SectionKind {
@@ -116,6 +117,8 @@ model Round {
   openedAt       DateTime?
   closedAt       DateTime?
   lastReminderAt DateTime?
+  // Lembra quem ainda não respondeu, perto do encerramento, sem o gestor precisar clicar.
+  autoReminders  Boolean     @default(false)
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
@@ -248,12 +251,13 @@ model School {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  reviewedBy User?          @relation("SchoolReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  members    SchoolMember[]
-  teachers   Teacher[]
-  rounds     Round[]
-  emails     EmailOutbox[]
-  auditLogs  AuditLog[]
+  reviewedBy     User?           @relation("SchoolReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  members        SchoolMember[]
+  managerInvites ManagerInvite[]
+  teachers       Teacher[]
+  rounds         Round[]
+  emails         EmailOutbox[]
+  auditLogs      AuditLog[]
 
   @@index([status])
 }
@@ -310,6 +314,23 @@ model SchoolMember {
   @@index([schoolId])
 }
 
+// Convite para outra pessoa entrar na gestão da escola. O link não fica guardado: ele é assinado com
+// o id e a validade, então reenviar troca o link, e aceitar ou cancelar apaga o convite.
+model ManagerInvite {
+  id          String   @id @default(cuid(2))
+  schoolId    String
+  email       String
+  invitedById String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  invitedBy User?  @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([schoolId, email])
+}
+
 // Os modelos abaixo seguem o formato exigido pelo Better Auth.
 
 model User {
@@ -325,9 +346,10 @@ model User {
   sessions        Session[]
   accounts        Account[]
   membership      SchoolMember?
-  reviewedSchools School[]      @relation("SchoolReviewer")
+  reviewedSchools School[]        @relation("SchoolReviewer")
   auditLogs       AuditLog[]
   createdRounds   Round[]
+  managerInvites  ManagerInvite[]
 }
 
 model Session {

@@ -12,6 +12,8 @@ const envSchema = z
     EMAIL_USER: z.string().optional(),
     EMAIL_PASS: z.string().optional(),
     EMAIL_OUTPUT_FILE: z.string().optional(),
+    // Protege as tarefas agendadas da Vercel, como os lembretes automáticos.
+    CRON_SECRET: z.string().min(32).optional(),
     VERCEL_ENV: z.string().optional(),
   })
   .superRefine((value, context) => {
@@ -29,6 +31,10 @@ const envSchema = z
     // Os outros transportes gravam links de redefinição de senha em logs ou arquivos.
     if (value.VERCEL_ENV === "production" && value.EMAIL_TRANSPORT !== "smtp") {
       context.addIssue({ code: "custom", path: ["EMAIL_TRANSPORT"], message: "Use smtp" });
+    }
+    // Sem ela, os lembretes prometidos na tela nunca sairiam, e ninguém perceberia.
+    if (value.VERCEL_ENV === "production" && !value.CRON_SECRET) {
+      context.addIssue({ code: "custom", path: ["CRON_SECRET"], message: "Obrigatória" });
     }
   });
 

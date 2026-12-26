@@ -19,6 +19,7 @@ export default async function setup() {
   process.env.BETTER_AUTH_SECRET = "segredo-usado-somente-nos-testes-de-integracao";
   process.env.APP_URL = "http://localhost:3000";
   process.env.INVITATION_LINK_SECRET = "segredo-dos-links-usado-somente-em-testes";
+  process.env.CRON_SECRET = "segredo-das-tarefas-usado-somente-em-testes";
   process.env.EMAIL_TRANSPORT = "file";
   process.env.EMAIL_OUTPUT_FILE = ".local/emails-integration.jsonl";
 

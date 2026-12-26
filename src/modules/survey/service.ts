@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { getRoundContactEmail } from "@/modules/access/service";
 import { deliverInBackground, type SurveyConfirmationPayload } from "@/modules/email/service";
 import { resolveInvitationLink, type InvitationLinkState } from "@/modules/invitations/service";
 import { CONSENT_VERSION } from "./consent";
@@ -49,9 +50,10 @@ export async function loadSurvey(token: string): Promise<{
   const invitation = await db.invitation.findUniqueOrThrow({
     where: { id: link.invitationId },
     select: {
+      schoolId: true,
       round: {
         select: {
-          createdBy: { select: { email: true } },
+          createdById: true,
           instrument: {
             select: {
               intro: true,
@@ -93,7 +95,11 @@ export async function loadSurvey(token: string): Promise<{
       state: "available",
       schoolName: link.schoolName,
       closesAt: link.closesAt,
-      contactEmail: invitation.round.createdBy?.email ?? null,
+      contactEmail: await getRoundContactEmail(
+        db,
+        invitation.schoolId,
+        invitation.round.createdById,
+      ),
       intro: invitation.round.instrument.intro as string[],
       hasConsented: Boolean(draft?.consentAt),
       sections: invitation.round.instrument.sections,
@@ -218,7 +224,7 @@ export async function submitSurvey(token: string): Promise<SurveyResult> {
       select: {
         schoolId: true,
         teacher: { select: { email: true } },
-        round: { select: { instrumentId: true, createdBy: { select: { email: true } } } },
+        round: { select: { instrumentId: true, createdById: true } },
       },
     });
 
@@ -249,7 +255,7 @@ export async function submitSurvey(token: string): Promise<SurveyResult> {
     const payload: SurveyConfirmationPayload = {
       submissionId: draft.id,
       schoolName: link.schoolName,
-      replyTo: invitation.round.createdBy?.email ?? null,
+      replyTo: await getRoundContactEmail(tx, invitation.schoolId, invitation.round.createdById),
     };
     const { id } = await tx.emailOutbox.create({
       data: {

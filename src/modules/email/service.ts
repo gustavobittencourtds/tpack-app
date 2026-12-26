@@ -3,11 +3,13 @@ import { runInBackground } from "@/lib/background";
 import { db } from "@/lib/db";
 import { errorSummary } from "@/lib/errors";
 import { invitationLink } from "@/modules/invitations/token";
-import { openRoundWhere } from "@/modules/rounds/status";
+import { managerInviteLink } from "@/modules/managers/token";
+import { openRoundWhere, responseStatus } from "@/modules/rounds/status";
 import { getEmailProvider } from "./provider";
 import {
   renderOutboxEmail,
   formatScaleValue,
+  renderManagerInviteEmail,
   renderPasswordResetEmail,
   renderRoundEmail,
   renderSurveyConfirmationEmail,
@@ -31,6 +33,7 @@ const PLATFORM_EMAIL_TYPES: EmailType[] = [
   "SCHOOL_REACTIVATED",
   "ACCOUNT_ALREADY_EXISTS",
   "SURVEY_CONFIRMATION",
+  "MANAGER_INVITATION",
 ];
 
 export const ROUND_EMAIL_TYPES: EmailType[] = ["ROUND_INVITATION", "ROUND_REMINDER"];
@@ -39,6 +42,23 @@ export interface SurveyConfirmationPayload {
   submissionId: string;
   schoolName: string;
   replyTo: string | null;
+}
+
+export interface ManagerInvitePayload {
+  inviteId: string;
+}
+
+/** Null quando o convite foi cancelado, aceito ou venceu enquanto o e-mail esperava. */
+async function findManagerInvite({ inviteId }: ManagerInvitePayload) {
+  return db.managerInvite.findFirst({
+    where: { id: inviteId, expiresAt: { gt: new Date() } },
+    select: {
+      id: true,
+      expiresAt: true,
+      school: { select: { name: true } },
+      invitedBy: { select: { name: true, email: true } },
+    },
+  });
 }
 
 async function renderConfirmation({ submissionId, schoolName }: SurveyConfirmationPayload) {
@@ -157,12 +177,30 @@ export async function deliverEmail(id: string) {
     where: { id },
     include: {
       invitation: {
-        select: { tokenVersion: true, cancelledAt: true, round: { select: { closesAt: true } } },
+        select: {
+          tokenVersion: true,
+          cancelledAt: true,
+          reopenedAt: true,
+          submissions: { select: { status: true } },
+          round: { select: { closesAt: true } },
+        },
       },
     },
   });
 
-  if (row.invitation?.cancelledAt) {
+  const managerInvite =
+    row.type === "MANAGER_INVITATION"
+      ? await findManagerInvite(row.payload as unknown as ManagerInvitePayload)
+      : null;
+
+  // O motivo do e-mail pode ter deixado de existir enquanto ele esperava na fila.
+  const isObsolete =
+    Boolean(row.invitation?.cancelledAt) ||
+    (row.type === "MANAGER_INVITATION" && !managerInvite) ||
+    (row.type === "ROUND_REMINDER" &&
+      row.invitation !== null &&
+      responseStatus(row.invitation) === "SUBMITTED");
+  if (isObsolete) {
     await db.emailOutbox.delete({ where: { id } });
     return;
   }
@@ -191,6 +229,17 @@ export async function deliverEmail(id: string) {
         ...renderRoundEmail(type, payload, link),
         senderName: `${payload.schoolName} via TPACK`,
         replyTo: payload.replyTo ?? undefined,
+      });
+    } else if (managerInvite) {
+      const { school, invitedBy, expiresAt } = managerInvite;
+      await getEmailProvider().send({
+        to: row.recipient,
+        ...renderManagerInviteEmail(
+          { schoolName: school.name, inviterName: invitedBy?.name ?? null, expiresAt },
+          managerInviteLink(managerInvite.id, expiresAt),
+        ),
+        senderName: `${school.name} via TPACK`,
+        replyTo: invitedBy?.email,
       });
     } else {
       const email = renderOutboxEmail({ type: row.type, payload: row.payload } as OutboxEmail);

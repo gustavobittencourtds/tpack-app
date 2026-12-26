@@ -33,6 +33,7 @@ describe("formulário da rodada", () => {
     closesAt: toDateInputValue(new Date(Date.now() + 86_400_000)),
     inviteMessage: "  ",
     teacherIds: ["a"],
+    autoReminders: true,
   };
 
   it("transforma textos vazios em nulos", () => {

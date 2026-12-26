@@ -78,7 +78,7 @@ test("selecionar professores por filtro envia só para os escolhidos", async ({ 
   // Sem esperar: o filtro precisa valer mesmo se digitado antes de a página ficar interativa.
   await page.getByLabel("Filtrar por nome ou e-mail").fill(String(teachers[1]?.email));
   await expect(page.getByText(String(teachers[0]?.email))).toBeHidden();
-  await page.getByRole("button", { name: "Selecionar todos" }).click();
+  await page.getByRole("button", { name: "Selecionar os filtrados (1)" }).click();
   await page.getByLabel("Filtrar por nome ou e-mail").fill("");
   await expect(page.getByText("1 professor selecionado", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Enviar para 1 professor" }).click();
@@ -86,6 +86,92 @@ test("selecionar professores por filtro envia só para os escolhidos", async ({ 
   await expect(page.getByText("Envio concluído: 1 e-mail enviado.")).toBeVisible();
   expect(emailsTo(String(teachers[1]?.email))).toHaveLength(1);
   expect(emailsTo(String(teachers[0]?.email))).toHaveLength(0);
+});
+
+test("escolhe professores por área e etapa", async ({ page }) => {
+  const { teachers } = await setup(page, 4);
+  const [math, mathHigh, languages] = teachers;
+  const group = (id: string | undefined, data: object) =>
+    testDb.teacher.update({ where: { id }, data });
+  await group(math?.id, { area: "MATHEMATICS", stage: "ELEMENTARY_LATE" });
+  await group(mathHigh?.id, { area: "MATHEMATICS", stage: "HIGH_SCHOOL" });
+  await group(languages?.id, { area: "LANGUAGES", stage: "HIGH_SCHOOL" });
+
+  await page.goto("/rodadas/nova");
+  await page.getByLabel("Área").selectOption({ label: "Matemática" });
+  await page.getByRole("button", { name: "Selecionar os filtrados (2)" }).click();
+  await page.getByLabel("Etapa").selectOption({ label: "Ensino Médio" });
+  await expect(page.getByText("2 professores selecionados, 1 fora deste filtro")).toBeVisible();
+  await page.getByRole("button", { name: "Desmarcar os filtrados" }).click();
+  await expect(page.getByText("1 professor selecionado, 1 fora deste filtro")).toBeVisible();
+
+  await page.getByLabel("Área").selectOption({ label: "Não informada" });
+  await expect(page.getByText("Nenhum professor encontrado com esses filtros.")).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByRole("button", { name: "Enviar para 1 professor" }).click();
+  await expect(page.getByText("Envio concluído: 1 e-mail enviado.")).toBeVisible();
+  expect(emailsTo(String(math?.email))).toHaveLength(1);
+  expect(emailsTo(String(mathHigh?.email))).toHaveLength(0);
+});
+
+test("repete uma rodada com os mesmos professores e a mesma mensagem", async ({ page }) => {
+  const { school, teachers } = await setup(page, 3);
+  const [archived, kept] = teachers;
+  await page.goto("/rodadas/nova");
+  await page.getByLabel("Título (opcional)").fill("Início do ano");
+  await page.getByLabel("Mensagem da escola (opcional)").fill("Contamos com você!");
+  await page.getByRole("button", { name: "Selecionar todos" }).click();
+  await page.getByRole("button", { name: /^Enviar para/ }).click();
+  await expect(page.getByText("Envio concluído")).toBeVisible();
+
+  await testDb.teacher.update({ where: { id: archived?.id }, data: { archivedAt: new Date() } });
+  const [newcomer] = await createTeachers(school.id, 1);
+  await testDb.teacher.update({ where: { id: newcomer?.id }, data: { name: "Pessoa Nova" } });
+
+  await page.getByRole("link", { name: "Repetir rodada" }).click();
+  await expect(
+    page.getByText("Os professores, a mensagem e os lembretes vieram de Rodada 1 · Início do ano."),
+  ).toBeVisible();
+  await expect(page.getByText("1 professor ficou de fora")).toBeVisible();
+  await expect(page.getByText("1 professor cadastrado não participou dela")).toBeVisible();
+  await expect(page.getByLabel("Título (opcional)")).toHaveValue("");
+  await expect(page.getByLabel("Mensagem da escola (opcional)")).toHaveValue("Contamos com você!");
+  await expect(page.getByLabel(new RegExp(String(kept?.name)))).toBeChecked();
+  await expect(page.getByLabel(/Pessoa Nova/)).not.toBeChecked();
+  await expectNoAccessibilityViolations(page);
+  // Abrir a cópia não cria nada: só salvar ou enviar.
+  expect(await testDb.round.count({ where: { schoolId: school.id } })).toBe(1);
+
+  await page.getByRole("button", { name: "Enviar para 2 professores" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rodada 2");
+  await expect(page.getByText("Envio concluído: 2 e-mails enviados.")).toBeVisible();
+  expect(emailsTo(String(kept?.email))).toHaveLength(2);
+  expect(emailsTo(String(newcomer?.email))).toHaveLength(0);
+});
+
+test("liga e desliga os lembretes automáticos", async ({ page }) => {
+  await setup(page, 1);
+
+  await page.goto("/rodadas/nova");
+  await expect(page.getByLabel("Enviar lembretes automáticos")).toBeChecked();
+  await page.getByLabel("Enviar lembretes automáticos").uncheck();
+  await page.getByRole("button", { name: "Selecionar todos" }).click();
+  await page.getByRole("button", { name: /^Enviar para/ }).click();
+  await expect(page.getByText("Envio concluído")).toBeVisible();
+
+  await expect(
+    page.getByRole("heading", { name: "Lembretes automáticos desativados" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ativar lembretes automáticos" }).click();
+  await expect(page.getByRole("heading", { name: "Lembretes automáticos ativados" })).toBeVisible();
+  await expect(page.getByText(/O próximo sai em \d{2}\/\d{2}\/\d{4}, pela manhã/)).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByRole("button", { name: "Desativar lembretes automáticos" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Lembretes automáticos desativados" }),
+  ).toBeVisible();
 });
 
 test("salva rascunho, edita, envia depois ou exclui", async ({ page }) => {

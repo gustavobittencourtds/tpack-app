@@ -38,6 +38,18 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, EMAIL_TRANSPORT: "file" })).toThrow(/EMAIL_OUTPUT_FILE/);
   });
 
+  it("exige o segredo das tarefas agendadas em produção na Vercel", () => {
+    const production = {
+      ...valid,
+      VERCEL_ENV: "production",
+      EMAIL_TRANSPORT: "smtp",
+      EMAIL_USER: "a",
+      EMAIL_PASS: "b",
+    };
+    expect(() => parseEnv(production)).toThrow(/CRON_SECRET/);
+    expect(parseEnv({ ...production, CRON_SECRET: "c".repeat(32) }).CRON_SECRET).toHaveLength(32);
+  });
+
   it("não permite transporte de desenvolvimento em produção na Vercel", () => {
     expect(() => parseEnv({ ...valid, VERCEL_ENV: "production" })).toThrow(/EMAIL_TRANSPORT/);
   });

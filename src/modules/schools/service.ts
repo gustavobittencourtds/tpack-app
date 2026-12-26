@@ -141,22 +141,22 @@ const reviewInclude = {
     select: {
       user: { select: { name: true, email: true, emailVerified: true, isPlatformAdmin: true } },
     },
-    take: 1,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   },
 } as const satisfies Prisma.SchoolInclude;
 
 function toReviewItem(school: SchoolForReview) {
-  const manager = school.members[0]?.user;
+  const users = school.members.map(({ user }) => user);
   return {
     id: school.id,
     name: school.name,
     status: school.status,
     createdAt: school.createdAt,
     reviewedAt: school.reviewedAt,
-    managerName: manager?.name ?? "",
-    managerEmail: manager?.email ?? "",
-    isEmailConfirmed: manager?.emailVerified ?? false,
-    isAdminSchool: manager?.isPlatformAdmin ?? false,
+    /** Do mais antigo na gestão para o mais novo. Uma escola em análise tem só quem a cadastrou. */
+    managers: users.map(({ name, email }) => ({ name, email })),
+    isEmailConfirmed: users.length > 0 && users.every((user) => user.emailVerified),
+    isAdminSchool: users.some((user) => user.isPlatformAdmin),
   };
 }
 

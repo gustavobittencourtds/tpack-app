@@ -33,11 +33,12 @@ export default async function EditRoundPage({ params }: EditRoundPageProps) {
         teachers={teachers}
         remainingDailyEmails={remainingDailyEmails}
         defaultClosesAt={defaultDeadlineValue()}
-        round={{
+        initial={{
           id: round.id,
           title: round.title,
           closesAt: toDateInputValue(round.closesAt),
           inviteMessage: round.inviteMessage,
+          autoReminders: round.autoReminders,
           teacherIds: round.invitations.flatMap((row) => (row.teacherId ? [row.teacherId] : [])),
         }}
       />

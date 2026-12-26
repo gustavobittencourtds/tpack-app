@@ -66,6 +66,13 @@ export async function createManager(
   return { user, school, password: DEFAULT_TEST_PASSWORD };
 }
 
+/** Outra pessoa na gestão de uma escola que já existe. */
+export async function addManager(schoolId: string, overrides: { email?: string } = {}) {
+  const user = await createUser(overrides);
+  await testDb.schoolMember.create({ data: { schoolId, userId: user.id } });
+  return { user, password: DEFAULT_TEST_PASSWORD };
+}
+
 export async function createTeachers(schoolId: string, count: number) {
   const ids = Array.from({ length: count }, () => randomUUID());
   await testDb.teacher.createMany({

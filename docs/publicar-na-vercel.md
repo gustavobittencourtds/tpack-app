@@ -18,8 +18,15 @@ Configure em Settings > Environment Variables, **somente para Production**. Sem 
 | `EMAIL_TRANSPORT`        | `smtp`                                                          |
 | `EMAIL_USER`             | A conta do Gmail que envia os e-mails                           |
 | `EMAIL_PASS`             | A senha de app dessa conta                                      |
+| `CRON_SECRET`            | Um terceiro valor novo. Protege a tarefa diária dos lembretes   |
 
 Use segredos de produção diferentes dos locais. Trocar `INVITATION_LINK_SECRET` depois invalida todos os links já enviados aos professores, e trocar `BETTER_AUTH_SECRET` encerra todas as sessões.
+
+## Tarefa diária
+
+O `vercel.json` agenda `/api/cron/lembretes` para as 12h UTC (9h em Brasília), que envia os lembretes automáticos das rodadas. A Vercel manda o `CRON_SECRET` no cabeçalho, e sem essa variável o build de produção falha.
+
+No plano gratuito, cada tarefa roda no máximo uma vez por dia, em algum momento da hora marcada. As execuções aparecem em Settings > Cron Jobs, no painel do projeto.
 
 ## Banco de dados
 

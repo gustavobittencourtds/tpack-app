@@ -12,6 +12,7 @@ import {
   remindPendingAction,
   resendInvitationAction,
   saveRoundAction,
+  setAutoRemindersAction,
 } from "./actions";
 import { toDateInputValue } from "./schemas";
 import { openRound, saveDraftRound } from "./service";
@@ -53,6 +54,7 @@ async function foreignOpenRound() {
     title: null,
     closesAt: FUTURE,
     inviteMessage: null,
+    autoReminders: false,
     teacherIds: [String(teacher?.id)],
   });
   await openRound(school.id, user.id, roundId);
@@ -104,6 +106,9 @@ describe("permissões", () => {
     ).toBe("error");
     expect((await remindPendingAction(idleState, round)).status).toBe("error");
     expect((await deleteDraftAction(idleState, round)).status).toBe("error");
+    expect(
+      (await setAutoRemindersAction(idleState, formData({ roundId, enabled: "1" }))).status,
+    ).toBe("error");
     expect((await cancelInvitationAction(idleState, invitation)).status).toBe("error");
     expect((await resendInvitationAction(idleState, invitation)).status).toBe("error");
     expect(await processEmailsAction(roundId)).toMatchObject({ processed: 0 });

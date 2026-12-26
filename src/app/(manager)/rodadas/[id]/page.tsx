@@ -1,6 +1,7 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { buttonVariants } from "@/components/ui/button";
 import { requireManager } from "@/lib/auth/guards";
 import { parseReportFilters } from "@/modules/reports/filters";
 import { RoundReportView } from "@/modules/reports/round-report";
@@ -76,7 +77,17 @@ export default async function RoundPage({ params, searchParams }: RoundPageProps
         <Link href="/rodadas" className="text-primary text-sm font-semibold underline">
           Voltar para rodadas
         </Link>
-        <h1 className="mt-3 text-[clamp(2rem,5vw,2.75rem)] leading-[1.05]">{roundLabel(round)}</h1>
+        <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <h1 className="min-w-0 flex-[1_1_320px] text-[clamp(2rem,5vw,2.75rem)] leading-[1.05]">
+            {roundLabel(round)}
+          </h1>
+          <Link
+            href={`/rodadas/nova?repetir=${round.id}` as Route}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            Repetir rodada
+          </Link>
+        </div>
         <p className="text-muted mt-3">
           <strong className="text-ink font-semibold">
             {ROUND_STATUS_LABELS[round.effectiveStatus]}
@@ -141,6 +152,10 @@ export default async function RoundPage({ params, searchParams }: RoundPageProps
             lastReminderLabel={round.lastReminderAt ? formatDateTime(round.lastReminderAt) : null}
             availableTeachers={availableTeachers}
             hasPending={hasPending}
+            autoReminders={round.autoReminders}
+            nextAutoReminderLabel={
+              round.nextAutoReminderAt ? formatDate(round.nextAutoReminderAt) : null
+            }
           />
 
           <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">

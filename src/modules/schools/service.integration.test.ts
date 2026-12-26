@@ -239,7 +239,9 @@ describe("análise de solicitações", () => {
 
     expect(pending.map((item) => item.id)).toEqual([older.id, newer.id]);
     expect(reviewed).toHaveLength(1);
-    expect(pending[0]?.managerEmail).toContain("@example.com");
+    expect(pending[0]?.managers.map(({ email }) => email)).toEqual([
+      expect.stringContaining("@example.com"),
+    ]);
   });
 });
 

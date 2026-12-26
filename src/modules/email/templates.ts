@@ -145,6 +145,25 @@ export function renderRoundEmail(
   });
 }
 
+/** O link é gerado só na hora do envio, para nunca ficar gravado na fila. */
+export function renderManagerInviteEmail(
+  invite: { schoolName: string; inviterName: string | null; expiresAt: Date },
+  link: string,
+): RenderedEmail {
+  const { schoolName, inviterName } = invite;
+  return render({
+    subject: `Convite para a gestão de ${schoolName} no TPACK`,
+    paragraphs: [
+      `${inviterName ?? schoolName} convidou você para a gestão de ${schoolName} no TPACK, o sistema que aplica o questionário TPACK.xs aos professores e mostra os resultados.`,
+      "Com o acesso, você cadastra professores, envia rodadas e vê os relatórios, inclusive as respostas individuais.",
+      `O convite vale até ${deadlineFormatter.format(invite.expiresAt)}.`,
+    ],
+    action: { label: "Aceitar convite", url: link },
+    footnote:
+      "Este link é pessoal. Não o encaminhe a outras pessoas. Se você não esperava este convite, ignore esta mensagem.",
+  });
+}
+
 export interface ConfirmationSection {
   title: string;
   answers: { question: string; answer: string }[];

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { SchoolStatus } from "@/generated/prisma/client";
+import type { Prisma, SchoolStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 
 export interface UserAccess {
@@ -20,6 +20,24 @@ export async function getUserAccess(userId: string): Promise<UserAccess> {
     isPlatformAdmin: user?.isPlatformAdmin ?? false,
     school: user?.membership?.school ?? null,
   };
+}
+
+/**
+ * E-mail de contato de uma rodada: o de quem a enviou, se a pessoa ainda estiver na gestão. Senão, o
+ * de quem está nela há mais tempo, para as dúvidas não irem a alguém que já saiu.
+ */
+export async function getRoundContactEmail(
+  client: Prisma.TransactionClient,
+  schoolId: string,
+  userId: string | null,
+) {
+  const members = await client.schoolMember.findMany({
+    where: { schoolId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { userId: true, user: { select: { email: true } } },
+  });
+  const contact = members.find((member) => member.userId === userId) ?? members[0];
+  return contact?.user.email ?? null;
 }
 
 export async function getProfile(userId: string) {

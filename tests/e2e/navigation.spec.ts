@@ -93,8 +93,8 @@ test("o gestor vê e altera os próprios dados", async ({ page }, info) => {
   await expect(page).toHaveURL(/\/painel$/);
 
   await page.goto("/conta");
-  await expect(page.getByLabel("E-mail")).toHaveValue(email);
-  await expect(page.getByLabel("E-mail")).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveValue(email);
+  await expect(page.getByLabel("E-mail", { exact: true })).toHaveAttribute("readonly", "");
   await expect(page.getByText("Gestor da escola", { exact: false })).toBeVisible();
 
   await page.getByLabel("Seu nome").fill("Nome Atualizado");

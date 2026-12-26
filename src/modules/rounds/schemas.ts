@@ -63,6 +63,7 @@ export const roundSchema = z.object({
   closesAt: deadlineSchema,
   inviteMessage: optionalText(1000, "Use até 1.000 caracteres na mensagem."),
   teacherIds: z.array(z.string().min(1).max(64)).max(5000),
+  autoReminders: z.boolean(),
 });
 
 export type RoundInput = z.infer<typeof roundSchema>;

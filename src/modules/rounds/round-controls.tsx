@@ -11,8 +11,10 @@ import {
   deleteDraftAction,
   extendRoundAction,
   remindPendingAction,
+  setAutoRemindersAction,
 } from "./actions";
-import type { SelectableTeacher } from "./round-form";
+import { AUTO_REMINDER_HINT } from "./labels";
+import { TeacherPicker, type SelectableTeacher } from "./teacher-picker";
 
 function Feedback({ state }: { state: Awaited<ReturnType<typeof closeRoundAction>> }) {
   if (state.status === "error") {
@@ -39,6 +41,70 @@ interface RoundControlsProps {
   lastReminderLabel: string | null;
   availableTeachers: SelectableTeacher[];
   hasPending: boolean;
+  autoReminders: boolean;
+  /** Data do próximo lembrete automático, ou null se não houver outro até o encerramento. */
+  nextAutoReminderLabel: string | null;
+}
+
+function AutoReminders({
+  roundId,
+  isEnabled,
+  nextLabel,
+}: {
+  roundId: string;
+  isEnabled: boolean;
+  nextLabel: string | null;
+}) {
+  const [state, save, isPending] = useActionState(setAutoRemindersAction, idleState);
+
+  return (
+    <div className="border-line flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t pt-5">
+      <div role="status" className="min-w-0 flex-[1_1_320px]">
+        <h3 className="font-sans text-base font-semibold tracking-normal">
+          Lembretes automáticos {isEnabled ? "ativados" : "desativados"}
+        </h3>
+        <p className="text-muted mt-1 text-sm">
+          {!isEnabled
+            ? AUTO_REMINDER_HINT
+            : nextLabel
+              ? `O próximo sai em ${nextLabel}, pela manhã, só para quem ainda não tiver respondido.`
+              : "Não há outro previsto até o encerramento."}
+        </p>
+        <Feedback state={state} />
+      </div>
+      <form action={save}>
+        <input type="hidden" name="roundId" value={roundId} />
+        <input type="hidden" name="enabled" value={isEnabled ? "0" : "1"} />
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={isPending}
+          aria-label={`${isEnabled ? "Desativar" : "Ativar"} lembretes automáticos`}
+        >
+          {isEnabled ? "Desativar" : "Ativar"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+function AddTeachers({ roundId, teachers }: { roundId: string; teachers: SelectableTeacher[] }) {
+  const [state, add, isPending] = useActionState(addTeachersAction, idleState);
+  const [selected, setSelected] = useState(() => new Set<string>());
+
+  return (
+    <form action={add} className="border-line flex flex-col gap-4 border-t pt-5">
+      <input type="hidden" name="roundId" value={roundId} />
+      <Feedback state={state} />
+      <fieldset className="flex min-w-0 flex-col gap-4">
+        <legend className="mb-3 font-semibold">Escolha quem entra nesta rodada</legend>
+        <TeacherPicker teachers={teachers} selected={selected} onChange={setSelected} />
+      </fieldset>
+      <Button type="submit" disabled={isPending || selected.size === 0} className="self-start">
+        {isPending ? "Preparando..." : "Adicionar e enviar convite"}
+      </Button>
+    </form>
+  );
 }
 
 export function RoundControls({
@@ -48,11 +114,12 @@ export function RoundControls({
   lastReminderLabel,
   availableTeachers,
   hasPending,
+  autoReminders,
+  nextAutoReminderLabel,
 }: RoundControlsProps) {
   const [closeState, close, isClosing] = useActionState(closeRoundAction, idleState);
   const [extendState, extend, isExtending] = useActionState(extendRoundAction, idleState);
   const [remindState, remind, isReminding] = useActionState(remindPendingAction, idleState);
-  const [addState, add, isAdding] = useActionState(addTeachersAction, idleState);
   const [isConfirmingClose, setIsConfirmingClose] = useState(false);
   const [isAddingOpen, setIsAddingOpen] = useState(false);
 
@@ -66,7 +133,6 @@ export function RoundControls({
       {(closeState.status !== "success" || !isOpen) && <Feedback state={closeState} />}
       {(extendState.status !== "success" || isOpen) && <Feedback state={extendState} />}
       <Feedback state={remindState} />
-      <Feedback state={addState} />
 
       <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
         <form action={extend} className="flex flex-wrap items-end gap-2">
@@ -135,35 +201,20 @@ export function RoundControls({
       </div>
 
       {isOpen && isAddingOpen && (
-        <form action={add} className="border-line flex flex-col gap-3 border-t pt-5">
-          {hiddenId}
-          <fieldset>
-            <legend className="font-semibold">Escolha quem entra nesta rodada</legend>
-            <ul className="border-line mt-3 max-h-80 overflow-y-auto rounded-xl border">
-              {availableTeachers.map((teacher) => (
-                <li key={teacher.id}>
-                  <label className="border-line hover:bg-page flex min-h-11 cursor-pointer items-center gap-3 border-b px-4 py-2.5">
-                    <input
-                      type="checkbox"
-                      name="teacherIds"
-                      value={teacher.id}
-                      className="accent-primary size-5 shrink-0"
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-medium wrap-break-word">{teacher.name}</span>
-                      <span className="text-muted block text-sm wrap-break-word">
-                        {teacher.email}
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
-          <Button type="submit" disabled={isAdding} className="self-start">
-            {isAdding ? "Preparando..." : "Adicionar e enviar convite"}
-          </Button>
-        </form>
+        // Depois de adicionar, a lista muda, e a escolha anterior não vale mais.
+        <AddTeachers
+          key={availableTeachers.length}
+          roundId={roundId}
+          teachers={availableTeachers}
+        />
+      )}
+
+      {isOpen && (
+        <AutoReminders
+          roundId={roundId}
+          isEnabled={autoReminders}
+          nextLabel={nextAutoReminderLabel}
+        />
       )}
     </section>
   );
