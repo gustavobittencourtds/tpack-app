@@ -50,7 +50,7 @@ export function SendProgress({ roundId, pending, autoStart }: SendProgressProps)
 
     setProgress({ phase: "finished", sent: Math.max(0, done - failed), failed });
     hasStarted.current = false;
-    router.replace(`/rodadas/${roundId}`);
+    router.replace(`/rodadas/${roundId}?aba=professores`);
     router.refresh();
   }, [pending, roundId, router]);
 

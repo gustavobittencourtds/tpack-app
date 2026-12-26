@@ -8,6 +8,7 @@ import {
 } from "@/modules/teachers/options";
 import { REPORT_TITLES } from "./constructs";
 import { interpret, type MetricReading } from "./interpretation";
+import { findPriorities } from "./priorities";
 import { average, formatNumber, summarize, type Statistics } from "./statistics";
 
 // Toda função exige schoolId, que vem de requireManager() e nunca do navegador. Só o último
@@ -70,6 +71,8 @@ function scaleValues(section: InstrumentSection, answers: AnswerMap) {
 export interface QuestionResult {
   id: string;
   text: string;
+  /** Uma resposta por professor, para o gráfico de distribuição. */
+  values: number[];
   statistics: Statistics | null;
   readings: MetricReading[];
 }
@@ -80,6 +83,8 @@ export interface SectionResult {
   title: string;
   kind: SectionKind;
   questions: QuestionResult[];
+  /** A nota de cada professor no construto. */
+  scores: number[];
   /** Estatísticas das notas dos professores no construto. */
   construct: Statistics | null;
 }
@@ -87,33 +92,77 @@ export interface SectionResult {
 function buildSections(sections: InstrumentSection[], respondents: AnswerMap[]): SectionResult[] {
   return sections
     .filter((section) => section.kind !== "CLOSING")
-    .map((section) => ({
-      id: section.id,
-      key: section.key,
-      title: section.title,
-      kind: section.kind,
-      questions: section.questions
-        .filter((question) => question.type === "SCALE")
-        .map((question) => {
-          const values = respondents.flatMap((answers) => {
-            const value = answers.get(question.id)?.scale;
-            return value === null || value === undefined ? [] : [value];
-          });
-          const statistics = summarize(values);
-          return {
-            id: question.id,
-            text: question.text,
-            statistics,
-            readings: statistics ? interpret(statistics) : [],
-          };
-        }),
-      construct: summarize(
-        respondents.flatMap((answers) => {
-          const score = average(scaleValues(section, answers));
-          return score === null ? [] : [score];
-        }),
+    .map((section) => {
+      const scores = respondents.flatMap((answers) => {
+        const score = average(scaleValues(section, answers));
+        return score === null ? [] : [score];
+      });
+      return {
+        id: section.id,
+        key: section.key,
+        title: section.title,
+        kind: section.kind,
+        questions: section.questions
+          .filter((question) => question.type === "SCALE")
+          .map((question) => {
+            const values = respondents.flatMap((answers) => {
+              const value = answers.get(question.id)?.scale;
+              return value === null || value === undefined ? [] : [value];
+            });
+            const statistics = summarize(values);
+            return {
+              id: question.id,
+              text: question.text,
+              values,
+              statistics,
+              readings: statistics ? interpret(statistics) : [],
+            };
+          }),
+        scores,
+        construct: summarize(scores),
+      };
+    });
+}
+
+export interface GroupComparison {
+  constructs: { key: string; title: string }[];
+  /** A nota média do grupo em cada construto, na ordem de `constructs`. */
+  groups: { label: string; respondents: number; means: (number | null)[] }[];
+}
+
+/** Notas por área ou por etapa, lado a lado. Só faz sentido com dois grupos ou mais. */
+function compareGroups<Key extends string>(
+  sections: InstrumentSection[],
+  respondents: { group: Key | null; answers: AnswerMap }[],
+  labels: Record<Key, string>,
+): GroupComparison | null {
+  const constructs = sections.filter((section) => section.kind === "CONSTRUCT");
+  const groupOf = (key: Key | null, label: string) => {
+    const members = respondents.filter(({ group }) => group === key);
+    return {
+      label,
+      respondents: members.length,
+      means: constructs.map((section) =>
+        average(
+          members.flatMap(({ answers }) => {
+            const score = average(scaleValues(section, answers));
+            return score === null ? [] : [score];
+          }),
+        ),
       ),
-    }));
+    };
+  };
+
+  const informed = (Object.keys(labels) as Key[])
+    .map((key) => groupOf(key, labels[key]))
+    .filter((group) => group.respondents > 0);
+  if (informed.length < 2) return null;
+
+  const unknown = groupOf(null, "Não informada");
+  return {
+    constructs: constructs.map(({ key, title }) => ({ key, title })),
+    groups: unknown.respondents > 0 ? [...informed, unknown] : informed,
+  };
 }
 
 const titleList = new Intl.ListFormat("pt-BR", { type: "conjunction" });
@@ -201,9 +250,11 @@ export async function getRoundReport(
       (!filters.area || invitation.area === filters.area) &&
       (!filters.stage || invitation.stage === filters.stage),
   );
-  const answerMaps = filtered.map((invitation) =>
-    toAnswerMap(invitation.submissions[0]?.answers ?? []),
-  );
+  const answered = filtered.map((invitation) => ({
+    area: invitation.area,
+    stage: invitation.stage,
+    answers: toAnswerMap(invitation.submissions[0]?.answers ?? []),
+  }));
 
   const commentIds = new Set(
     sections
@@ -215,7 +266,10 @@ export async function getRoundReport(
     .filter((answer) => commentIds.has(answer.questionId) && answer.textValue)
     .map((answer) => String(answer.textValue));
 
-  const results = buildSections(sections, answerMaps);
+  const results = buildSections(
+    sections,
+    answered.map(({ answers }) => answers),
+  );
   const areas = [...new Set(respondents.flatMap((item) => (item.area ? [item.area] : [])))];
   const stages = [...new Set(respondents.flatMap((item) => (item.stage ? [item.stage] : [])))];
 
@@ -238,6 +292,17 @@ export async function getRoundReport(
     },
     sections: results,
     summary: describeConstructs(results),
+    priorities: findPriorities(results),
+    byArea: compareGroups(
+      sections,
+      answered.map(({ area, answers }) => ({ group: area, answers })),
+      TEACHER_AREAS,
+    ),
+    byStage: compareGroups(
+      sections,
+      answered.map(({ stage, answers }) => ({ group: stage, answers })),
+      TEACHING_STAGES,
+    ),
     comments,
   };
 }
@@ -256,6 +321,7 @@ export async function getRoundAnswersTable(schoolId: string, roundId: string) {
     db.invitation.findMany({
       where: { roundId, schoolId, submissions: { some: { status: "SUBMITTED" } } },
       select: {
+        id: true,
         area: true,
         stage: true,
         teacher: { select: { name: true, email: true } },
@@ -274,6 +340,7 @@ export async function getRoundAnswersTable(schoolId: string, roundId: string) {
     section.questions.map((question) => ({
       ...question,
       code: `${section.key}${question.position}`,
+      section: { key: section.key, title: section.title, kind: section.kind },
     })),
   );
 
@@ -281,6 +348,7 @@ export async function getRoundAnswersTable(schoolId: string, roundId: string) {
     .map((invitation) => {
       const submission = invitation.submissions[0];
       return {
+        invitationId: invitation.id,
         teacherName: invitation.teacher?.name ?? "Professor excluído",
         teacherEmail: invitation.teacher?.email ?? "",
         area: invitation.area ? TEACHER_AREAS[invitation.area] : "",
@@ -291,8 +359,10 @@ export async function getRoundAnswersTable(schoolId: string, roundId: string) {
     })
     .sort((a, b) => a.teacherName.localeCompare(b.teacherName, "pt-BR"));
 
-  return { label: roundLabel(round), questions, rows };
+  return { roundId: round.id, number: round.number, label: roundLabel(round), questions, rows };
 }
+
+export type RoundAnswersTable = NonNullable<Awaited<ReturnType<typeof getRoundAnswersTable>>>;
 
 export async function listComparableRounds(schoolId: string) {
   const rounds = await db.round.findMany({
@@ -307,8 +377,16 @@ export async function listComparableRounds(schoolId: string) {
   return rounds.map((round) => ({ id: round.id, label: roundLabel(round) }));
 }
 
-/** Notas por construto lado a lado. A diferença é da última rodada escolhida para a primeira. */
-export async function compareRounds(schoolId: string, roundIds: string[]) {
+/**
+ * Notas por construto lado a lado. A diferença é da última rodada escolhida para a primeira. Com
+ * `sameTeachers`, só conta quem respondeu a todas: sem isso, a média pode mudar só porque outras
+ * pessoas responderam.
+ */
+export async function compareRounds(
+  schoolId: string,
+  roundIds: string[],
+  { sameTeachers = false }: { sameTeachers?: boolean } = {},
+) {
   const rounds = await db.round.findMany({
     where: { id: { in: roundIds }, schoolId, status: { not: "DRAFT" } },
     orderBy: [{ number: "asc" }],
@@ -319,6 +397,8 @@ export async function compareRounds(schoolId: string, roundIds: string[]) {
       instrumentId: true,
       invitations: {
         select: {
+          // Vazio quando o professor foi excluído: não há como saber se é a mesma pessoa.
+          teacher: { select: { id: true, name: true } },
           submissions: {
             where: { status: "SUBMITTED" },
             select: {
@@ -330,22 +410,46 @@ export async function compareRounds(schoolId: string, roundIds: string[]) {
     },
   });
 
-  const results = await Promise.all(
-    rounds.map(async (round) => {
-      const sections = await loadSections(round.instrumentId);
-      const respondents = round.invitations.flatMap((invitation) =>
-        invitation.submissions.map((submission) => toAnswerMap(submission.answers)),
-      );
-      return {
-        id: round.id,
-        label: roundLabel(round),
-        respondents: respondents.length,
-        sections: buildSections(sections, respondents).filter(
-          (section) => section.kind === "CONSTRUCT",
-        ),
-      };
-    }),
+  const loaded = await Promise.all(
+    rounds.map(async (round) => ({
+      id: round.id,
+      label: roundLabel(round),
+      shortLabel: `Rodada ${round.number}`,
+      sections: await loadSections(round.instrumentId),
+      respondents: round.invitations.flatMap(({ teacher, submissions }) =>
+        submissions.map((submission) => ({ teacher, answers: toAnswerMap(submission.answers) })),
+      ),
+    })),
   );
+
+  const teachers = new Map(
+    loaded.flatMap(({ respondents }) =>
+      respondents.flatMap(({ teacher }) => (teacher ? [[teacher.id, teacher] as const] : [])),
+    ),
+  );
+  const common = [...teachers.values()]
+    .filter(({ id }) =>
+      loaded.every(({ respondents }) => respondents.some(({ teacher }) => teacher?.id === id)),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const commonIds = new Set(common.map(({ id }) => id));
+  const hasSameGroup = loaded.every(({ respondents }) => respondents.length === common.length);
+
+  const results = loaded.map((round) => {
+    const respondents = sameTeachers
+      ? round.respondents.filter(({ teacher }) => teacher && commonIds.has(teacher.id))
+      : round.respondents;
+    return {
+      id: round.id,
+      label: round.label,
+      shortLabel: round.shortLabel,
+      respondents: respondents.length,
+      sections: buildSections(
+        round.sections,
+        respondents.map(({ answers }) => answers),
+      ).filter((section) => section.kind === "CONSTRUCT"),
+    };
+  });
 
   const constructs = (results[0]?.sections ?? []).map(({ key, title }) => {
     const values = results.map(
@@ -368,9 +472,29 @@ export async function compareRounds(schoolId: string, roundIds: string[]) {
     };
   });
 
+  /** A nota de cada professor em um construto, nas rodadas escolhidas. */
+  const evolutionOf = (constructKey: string) =>
+    common.flatMap((teacher) => {
+      const values = loaded.flatMap(({ sections, respondents }) => {
+        const section = sections.find(({ key }) => key === constructKey);
+        const answers = respondents.find((item) => item.teacher?.id === teacher.id)?.answers;
+        const score = section && answers ? average(scaleValues(section, answers)) : null;
+        return score === null ? [] : [score];
+      });
+      return values.length === loaded.length ? [{ ...teacher, values }] : [];
+    });
+
   return {
-    rounds: results.map(({ id, label, respondents }) => ({ id, label, respondents })),
+    rounds: results.map(({ id, label, shortLabel, respondents }) => ({
+      id,
+      label,
+      shortLabel,
+      respondents,
+    })),
     constructs,
+    commonTeachers: common.length,
+    hasSameGroup,
+    evolution: Object.fromEntries(constructs.map(({ key }) => [key, evolutionOf(key)])),
   };
 }
 

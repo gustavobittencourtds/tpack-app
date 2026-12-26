@@ -65,7 +65,7 @@ export async function saveRoundAction(
   }
 
   revalidatePath("/rodadas");
-  redirect(isSending ? `/rodadas/${savedId}?enviar=1` : "/rodadas?aviso=rascunho");
+  redirect(isSending ? `/rodadas/${savedId}?aba=professores&enviar=1` : "/rodadas?aviso=rascunho");
 }
 
 export async function deleteDraftAction(
@@ -161,7 +161,7 @@ export async function remindPendingAction(
   }
 
   revalidatePath(`/rodadas/${roundId.data}`);
-  redirect(`/rodadas/${roundId.data}?enviar=1`);
+  redirect(`/rodadas/${roundId.data}?aba=professores&enviar=1`);
 }
 
 export async function addTeachersAction(
@@ -185,7 +185,7 @@ export async function addTeachersAction(
   }
 
   revalidatePath(`/rodadas/${roundId.data}`);
-  redirect(`/rodadas/${roundId.data}?enviar=1`);
+  redirect(`/rodadas/${roundId.data}?aba=professores&enviar=1`);
 }
 
 export async function cancelInvitationAction(

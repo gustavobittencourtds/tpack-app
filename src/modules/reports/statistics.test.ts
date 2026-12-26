@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { interpret } from "./interpretation";
-import { average, formatModes, formatNumber, summarize } from "./statistics";
+import { average, differenceLabel, formatModes, formatNumber, summarize } from "./statistics";
 
 function formatted(values: number[]) {
   const statistics = summarize(values);
@@ -133,6 +133,13 @@ describe("estatísticas, casos gerais", () => {
   it("a nota do construto é a média das questões", () => {
     expect(average([3.0, 3.5, 4.0, 4.5])).toBe(3.75);
     expect(average([])).toBeNull();
+  });
+});
+
+describe("diferença entre notas", () => {
+  it("mostra o sinal e só diz que não há diferença quando a tela mostraria zero", () => {
+    expect([0.6, -0.25, 0.005].map(differenceLabel)).toEqual(["+0,60", "−0,25", "+0,01"]);
+    expect([0, 0.0049, -0.0049].map(differenceLabel)).toEqual(Array(3).fill("Sem diferença"));
   });
 });
 

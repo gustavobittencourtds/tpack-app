@@ -77,3 +77,9 @@ export function formatModes(statistics: Pick<Statistics, "n" | "modes">) {
   if (statistics.n > 2 && hasNoRepeatedAnswer(statistics)) return "Sem moda";
   return statistics.modes.map((mode) => formatNumber(mode)).join(" e ");
 }
+
+/** Diferença entre duas notas, com o sinal. Só some quando a tela mostraria zero. */
+export function differenceLabel(difference: number) {
+  if (Math.abs(difference) < 0.005) return "Sem diferença";
+  return `${difference > 0 ? "+" : "−"}${formatNumber(Math.abs(difference))}`;
+}

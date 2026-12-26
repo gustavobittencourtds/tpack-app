@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireManager } from "@/lib/auth/guards";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { constructLabel } from "@/modules/reports/constructs";
+import { Evolution, type EvolutionRow } from "@/modules/reports/evolution";
 import { LowMeanTag, MeanBar } from "@/modules/reports/mean-bar";
 import { getTeacherHistory, type SubmissionView } from "@/modules/reports/service";
 import { RESPONSE_LABELS } from "@/modules/rounds/labels";
@@ -80,6 +81,18 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
   if (!history) notFound();
 
   const { teacher, rounds } = history;
+  // O histórico vem da rodada mais nova para a mais antiga. A evolução é na ordem do tempo.
+  const answered = rounds.flatMap(({ label, current }) => (current ? [{ label, current }] : []));
+  answered.reverse();
+  const evolution = (answered[0]?.current.sections ?? []).flatMap((section): EvolutionRow[] => {
+    const values = answered.flatMap(({ current }) => {
+      const score = current.sections.find(({ key }) => key === section.key)?.score;
+      return score === null || score === undefined ? [] : [score];
+    });
+    return section.kind === "CONSTRUCT" && values.length === answered.length
+      ? [{ key: section.key, label: constructLabel(section), values }]
+      : [];
+  });
   const hasAnswers = rounds.some((round) => round.current || round.previous.length > 0);
 
   return (
@@ -123,6 +136,16 @@ export default async function TeacherPage({ params }: TeacherPageProps) {
           )}
         </div>
       </header>
+
+      {answered.length > 1 && evolution.length > 0 && (
+        <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">
+          <h2 className="text-2xl">Evolução</h2>
+          <p className="text-muted mt-1 mb-4 text-sm">
+            A nota em cada construto, da primeira para a última rodada respondida.
+          </p>
+          <Evolution rows={evolution} rounds={answered.map(({ label }) => label)} />
+        </section>
+      )}
 
       {rounds.length === 0 ? (
         <section className="border-line bg-surface rounded-[18px] border p-4 sm:p-6">

@@ -27,7 +27,7 @@ async function sendRound(page: Page, teacherCount: number, title = "Início do s
   await page.getByRole("button", { name: "Selecionar todos" }).click();
   await page.getByRole("button", { name: /^Enviar para/ }).click();
   await expect(page.getByText("Envio concluído")).toBeVisible();
-  await expect(page).toHaveURL(/\/rodadas\/[^/?]+$/);
+  await expect(page).toHaveURL(/\/rodadas\/[^/?]+\?aba=professores$/);
   await expect(page.getByText(`0 de ${teacherCount} responderam`)).toBeVisible();
 }
 

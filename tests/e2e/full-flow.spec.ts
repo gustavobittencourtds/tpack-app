@@ -124,6 +124,7 @@ test("fluxo completo: cadastro, aprovação, professores, rodada, resposta e rel
   // 6. A gestora vê o relatório e exporta.
   await page.goto(roundUrl);
   await expect(page.getByText("1 de 1 responderam (100%)")).toBeVisible();
+  await page.getByRole("link", { name: "Resumo" }).click();
   await expect(page.getByRole("heading", { name: "Dimensões do TPACK" })).toBeVisible();
   await expectNoAccessibilityViolations(page);
   const download = page.waitForEvent("download");

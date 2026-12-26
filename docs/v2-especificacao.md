@@ -96,12 +96,18 @@ Trabalhos futuros previstos no artigo e como são tratados:
 - Os gráficos são de barras na escala de 1 a 5, com a média de cada questão por dimensão, além do resumo por construto. Só a forma de visualização muda em relação à pizza do sistema aprovado.
 - Os títulos dos construtos trazem a sigla do guia. No TCK, os relatórios usam o nome do artigo, "Conhecimento tecnológico do conteúdo". O questionário mantém o título do sistema aprovado, "Conhecimento do conteúdo tecnológico".
 - As questões de TDIC aparecem em uma seção própria, fora dos construtos TPACK, e os comentários são listados.
+- A página da rodada tem três abas: Resumo, Questões e Professores. Antes da primeira resposta, abre em Professores. Os filtros acompanham a troca de aba.
+- O resumo começa pelas questões que mais pedem atenção, até três, com o motivo. Entram as questões dos construtos com média abaixo de 3,5, da menor para a maior, e depois as que têm desvio padrão acima de 1. São os mesmos limites das interpretações, sem nota nova.
+- O detalhamento mostra a distribuição das respostas, em colunas de meio ponto, com o número de professores escrito em cima. Quem está no limite entra na faixa de cima, então 3,5 nunca aparece em laranja. O gráfico não identifica ninguém. O mesmo gráfico resume as notas de cada construto.
+- Com dois ou mais grupos informados, o resumo mostra a nota de cada área e de cada etapa lado a lado, por construto, com o número de respostas de cada grupo.
 - Os filtros por área e etapa sempre mostram quantas respostas compõem o número.
 - O gestor escolhe as rodadas a comparar e vê as notas por construto lado a lado, com a diferença.
+- Quando os grupos mudam entre as rodadas, a tela avisa e permite contar só quem respondeu a todas. Professores excluídos ficam fora dessa conta. A evolução de cada professor aparece por construto, e também na página dele.
 - A página de cada professor lista as rodadas dele, as notas por construto e as respostas.
 - O resumo por construto aponta os mais altos, os mais baixos e onde o grupo diverge, sem classificar construtos em baixo, médio e alto. Construtos empatados no valor exibido são todos citados; se o empate for entre todos, uma frase única diz isso. Sem desvio entre as respostas, como em uma rodada com uma só, a divergência não aparece.
 - No PDF, emojis aparecem como `[emoji]` e setas como `->`, porque a fonte padrão não tem esses caracteres. Na tela e no CSV, o texto fica completo.
-- A rodada completa é exportada em PDF e CSV. O PDF traz data, número de professores e as tabelas por dimensão, com as 6 métricas de cada questão.
+- A rodada completa é exportada em PDF e CSV. O PDF traz data, número de professores e as tabelas por dimensão, com as 6 métricas de cada questão, como no sistema aprovado. Também traz as prioridades, o gráfico dos construtos, os grupos lado a lado e o detalhamento de cada questão, com distribuição, interpretação e sugestão, além da sugestão de cada construto com nota abaixo de 3,5.
+- O CSV para pesquisa usa códigos curtos (`PK1` a `TDIC3` e as notas `PK_nota` a `TPACK_nota`), vírgula, ponto decimal e nenhum acento, o formato que JASP, SPSS e R leem sem ajuste. Não tem nome, e-mail, data nem comentários. O código do participante muda de uma rodada para outra e a ordem das linhas não segue a alfabética. Em grupos pequenos, área e etapa ainda podem indicar quem respondeu, e a tela avisa. Um dicionário explica cada coluna.
 - As respostas individuais de cada professor são exportadas em PDF e CSV.
 - Os CSV exportados neutralizam células iniciadas por `=`, `+`, `-` ou `@`, porque nomes vindos de importação podem virar fórmulas ao abrir a planilha.
 - Os CSV usam ponto e vírgula, vírgula decimal e BOM, o formato que o Excel em português abre direto.
@@ -153,6 +159,19 @@ Os textos da tabela não mudam, mas três situações usam textos próprios, por
 - **Métricas em desacordo:** quando desvio padrão, mediana, amplitude ou coeficiente de variação passa do limite, as demais deixam de dizer que o grupo está alinhado. Elas citam quais métricas apontam diferenças.
 - **Uma só resposta:** todas as métricas, menos a média, informam que ainda não dá para comparar os professores.
 - **Nenhuma resposta repetida:** a moda informa que não há uma resposta mais comum.
+
+### Sugestões por construto
+
+Quando a nota de um construto fica abaixo de 3,5, o detalhamento mostra uma sugestão para ele, uma vez só, com o começo "Para este construto:". Ela complementa as sugestões por métrica, que não mudam. O limite é o mesmo da média.
+
+Os textos ficam em `construct-suggestions.ts` e não vêm do artigo nem do TPACK.xs. Foram escritos a partir dos quatro itens de cada construto e de estudos sobre formação de professores, citados no guia. A tela, o PDF e o guia dizem isso. Regras para mudar um texto:
+
+- Acompanhar os itens do construto no questionário.
+- Falar em apoio, porque as respostas são uma autoavaliação.
+- No TK, ligar a prática com tecnologia a uma aula. Harris, Mishra e Koehler (2009) argumentam que ensinar só a ferramenta pouco ajuda a ensinar com ela.
+- No CK, levar o estudo para o planejamento. Em matemática e ciências, formações voltadas ao PCK tiveram efeito maior que as só de conteúdo (Fukaya et al., 2024).
+
+CK e TCK têm a base mais fraca: os estudos lidos sustentam a definição do construto, e não o resultado de uma formação específica.
 
 ## Modelo de dados
 

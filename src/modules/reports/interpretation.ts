@@ -9,7 +9,7 @@ import { formatModes, formatNumber, hasNoRepeatedAnswer, type Statistics } from 
  *   afirmariam algo que as respostas não mostram.
  */
 export const MEAN_THRESHOLD = 3.5;
-const STANDARD_DEVIATION_THRESHOLD = 1;
+export const STANDARD_DEVIATION_THRESHOLD = 1;
 const DISTANCE_THRESHOLD = 0.5;
 const RANGE_THRESHOLD = 2;
 const COEFFICIENT_OF_VARIATION_THRESHOLD = 20;

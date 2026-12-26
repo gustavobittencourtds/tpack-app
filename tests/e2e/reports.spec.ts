@@ -94,6 +94,8 @@ test("o relatório mostra estatísticas, interpretações e sugestões por quest
   await expect(page.getByText("Comentário 1")).toBeVisible();
   await expectNoAccessibilityViolations(page);
 
+  await page.getByRole("link", { name: "Questões" }).click();
+  await expect(page.getByRole("heading", { name: "Resultados por questão" })).toBeVisible();
   const question = page
     .getByText("Posso adaptar minha abordagem de ensino", { exact: false })
     .first();
@@ -110,7 +112,96 @@ test("o relatório mostra estatísticas, interpretações e sugestões por quest
   await expect(
     details.getByText("Considere oferecer treinamentos ou suporte", { exact: false }),
   ).toBeVisible();
+  await expect(
+    details.getByRole("img", { name: /Notas de 3 a menos de 3,5: 2 professores\.$/ }),
+  ).toBeVisible();
   await expectNoAccessibilityViolations(page);
+});
+
+test("o resumo começa pelas prioridades e leva ao detalhamento da questão", async ({ page }) => {
+  const { user, password, round } = await seedRound();
+  await signInAs(page, user.email, password);
+  await page.goto(`/rodadas/${round.id}`);
+
+  // Com 3,0 e 3,2, as 28 questões do TPACK.xs têm média de 3,10.
+  await expect(page.getByRole("heading", { name: "Por onde começar" })).toBeVisible();
+  await expect(page.getByText("28 questões pedem atenção", { exact: false })).toBeVisible();
+  await expect(page.getByText("Média de 3,10, abaixo de 3,5.")).toHaveCount(3);
+  // Uma pessoa informou a área e a outra não: ainda não há dois grupos para comparar.
+  await expect(page.getByRole("heading", { name: "Grupos lado a lado" })).toHaveCount(0);
+
+  await page
+    .getByRole("link", { name: /Ver interpretação e sugestões/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/aba=questoes&questao=/);
+  await expect(page.locator("details[open]")).toHaveCount(1);
+  await expect(page.locator("details[open]")).toBeInViewport();
+  await expect(
+    page
+      .locator("details[open]")
+      .getByText("Uma média baixa indica que o grupo não se sente confiante."),
+  ).toBeVisible();
+});
+
+test("cada construto com nota abaixo de 3,5 traz uma sugestão, uma vez só", async ({ page }) => {
+  const { user, password, round } = await seedRound();
+  // Conhecimento em tecnologia sobe para 4,0. Os outros seis construtos continuam com 3,10.
+  await testDb.answer.updateMany({
+    where: {
+      submission: { invitation: { roundId: round.id } },
+      question: { type: "SCALE", section: { key: "TK" } },
+    },
+    data: { scaleValue: "4.0" },
+  });
+  await signInAs(page, user.email, password);
+  await page.goto(`/rodadas/${round.id}`);
+
+  const links = page.getByRole("link", { name: /^Ver sugestão para/ });
+  await expect(links).toHaveCount(6);
+  await links.filter({ hasText: "(PCK)" }).click();
+
+  await expect(page).toHaveURL(/aba=questoes#construto-PCK$/);
+  await expect(page.locator("#construto-PCK")).toBeInViewport();
+  await expect(
+    page.locator("#construto-PCK").getByText("incentive o planejamento conjunto", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText("Para este construto:")).toHaveCount(6);
+  await expect(page.locator("#construto-TK").getByText("Para este construto:")).toHaveCount(0);
+  await expect(page.locator("#construto-TDIC").getByText("Para este construto:")).toHaveCount(0);
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByRole("link", { name: "Abrir o guia" }).click();
+  await expect(page).toHaveURL(/\/guia#sugestoes$/);
+  await expect(page.getByRole("heading", { name: "Sugestões por construto" })).toBeInViewport();
+  await expect(page.locator("#sugestoes dt")).toHaveCount(7);
+});
+
+test("compara áreas lado a lado e mantém o filtro ao trocar de aba", async ({ page }) => {
+  const { user, password, round, teachers } = await seedRound();
+  await testDb.invitation.updateMany({
+    where: { roundId: round.id, teacherId: teachers[1]?.id },
+    data: { area: "LANGUAGES" },
+  });
+  await signInAs(page, user.email, password);
+  await page.goto(`/rodadas/${round.id}`);
+
+  const table = page.getByRole("region", { name: "Notas por área" });
+  await expect(table.getByRole("row", { name: /^Linguagens/ })).toContainText("3,20");
+  await expect(table.getByRole("row", { name: /^Matemática/ })).toContainText("3,00");
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByLabel("Área", { exact: true }).selectOption({ label: "Matemática" });
+  await page.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page.getByText("Calculado sobre 1 resposta de 2")).toBeVisible();
+  await expect(table).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Questões" }).click();
+  await expect(page.getByRole("heading", { name: "Resultados por questão" })).toBeVisible();
+  await expect(page.getByText("Calculado sobre 1 resposta de 2")).toBeVisible();
+  await page.getByRole("link", { name: /^Professores \(/ }).click();
+  await expect(page.getByRole("heading", { name: "Professores e convites" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Resultados por questão" })).toHaveCount(0);
 });
 
 test("o filtro por área recalcula e mostra a contagem", async ({ page }) => {
@@ -118,7 +209,7 @@ test("o filtro por área recalcula e mostra a contagem", async ({ page }) => {
   await signInAs(page, user.email, password);
   await page.goto(`/rodadas/${round.id}`);
 
-  await page.getByLabel("Área").selectOption({ label: "Matemática" });
+  await page.getByLabel("Área", { exact: true }).selectOption({ label: "Matemática" });
   await page.getByRole("button", { name: "Filtrar" }).click();
 
   await expect(page).toHaveURL(/area=MATHEMATICS/);
@@ -147,6 +238,22 @@ test("exporta CSV e PDF da rodada", async ({ page }) => {
   expect(answers).toContain("Ana Lima;");
   expect(answers).toContain("Bruno Costa;");
 
+  const researchDownload = page.waitForEvent("download");
+  await page.getByRole("link", { name: "CSV para pesquisa" }).click();
+  const research = (await (await (await researchDownload).createReadStream()).toArray())
+    .map(String)
+    .join("");
+  expect(research).toMatch(/^participante,rodada,area,etapa,PK1,/);
+  expect(research).toContain("P01,1,");
+  expect(research).not.toMatch(/Ana|Bruno|@|Comentário/);
+
+  const dictionaryDownload = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Dicionário dos códigos" }).click();
+  const dictionary = (await (await (await dictionaryDownload).createReadStream()).toArray())
+    .map(String)
+    .join("");
+  expect(dictionary).toContain("PK1;Conhecimento pedagógico;Posso adaptar minha abordagem");
+
   const pdfDownload = page.waitForEvent("download");
   await page.getByRole("link", { name: "Exportar PDF" }).click();
   const pdf = Buffer.concat(await (await (await pdfDownload).createReadStream()).toArray());
@@ -156,7 +263,7 @@ test("exporta CSV e PDF da rodada", async ({ page }) => {
 test("a página do professor mostra o histórico e exporta", async ({ page }) => {
   const { user, password, round, teachers } = await seedRound();
   await signInAs(page, user.email, password);
-  await page.goto(`/rodadas/${round.id}`);
+  await page.goto(`/rodadas/${round.id}?aba=professores`);
 
   await page.getByRole("link", { name: "Ana Lima" }).click();
   await expect(page).toHaveURL(new RegExp(`/professores/${teachers[0]?.id}$`));
@@ -213,8 +320,25 @@ test("compara rodadas por construto", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "Notas por construto" })).toBeVisible();
   // Rodada 1: média 3,10. Rodada 2: 4,10. Diferença de +1,00 em cada construto.
-  await expect(page.getByText("+1,00").first()).toBeVisible();
-  await expect(page.getByText("+1,00")).toHaveCount(7);
+  const grades = page.locator("section", {
+    has: page.getByRole("heading", { name: "Notas por construto" }),
+  });
+  await expect(grades.getByText("+1,00")).toHaveCount(7);
+  await expect(page.getByText("Só 1 professor respondeu a todas estas rodadas.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ana Lima" })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+
+  // Só Ana respondeu às duas: 3,0 e depois 4,1.
+  await page.getByLabel("Contar só quem respondeu a todas as rodadas escolhidas").check();
+  await page.getByRole("button", { name: "Comparar" }).click();
+  await expect(page).toHaveURL(/mesmos=1/);
+  await expect(grades.getByText("+1,10")).toHaveCount(7);
+
+  await page.getByLabel("Construto").selectOption({ label: "Conhecimento pedagógico (PK)" });
+  await page.getByRole("button", { name: "Mostrar" }).click();
+  await expect(page).toHaveURL(/mesmos=1&construto=PK/);
+  await page.getByRole("link", { name: "Ana Lima" }).click();
+  await expect(page.getByRole("heading", { name: "Evolução", exact: true })).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });
 
@@ -226,6 +350,8 @@ test("exportações e páginas de outra escola não ficam acessíveis", async ({
   for (const path of [
     `/rodadas/${round.id}/exportar/estatisticas.csv`,
     `/rodadas/${round.id}/exportar/respostas.csv`,
+    `/rodadas/${round.id}/exportar/pesquisa.csv`,
+    `/rodadas/${round.id}/exportar/dicionario.csv`,
     `/rodadas/${round.id}/exportar/relatorio.pdf`,
     `/professores/${teachers[0]?.id}/exportar/respostas.csv`,
     `/professores/${teachers[0]?.id}/exportar/respostas.pdf`,
@@ -246,6 +372,9 @@ test("cada exportação fica registrada, com quem baixou", async ({ page }) => {
   for (const path of [
     `/rodadas/${round.id}/exportar/respostas.csv`,
     `/professores/${teachers[0]?.id}/exportar/respostas.pdf`,
+    `/rodadas/${round.id}/exportar/pesquisa.csv`,
+    // O dicionário só descreve as colunas, e um arquivo que não existe não é exportação.
+    `/rodadas/${round.id}/exportar/dicionario.csv`,
     `/rodadas/${round.id}/exportar/desconhecido.csv`,
   ]) {
     await page.request.get(path);
@@ -258,6 +387,7 @@ test("cada exportação fica registrada, com quem baixou", async ({ page }) => {
   expect(log.map(({ metadata }) => metadata)).toEqual([
     { file: "respostas.csv", roundId: round.id },
     { file: "respostas.pdf", teacherId: teachers[0]?.id },
+    { file: "pesquisa.csv", roundId: round.id },
   ]);
 });
 

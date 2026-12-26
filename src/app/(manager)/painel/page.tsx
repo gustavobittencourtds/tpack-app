@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { requireManager } from "@/lib/auth/guards";
+import { roundTabHref } from "@/modules/rounds/tabs";
 import { cn } from "@/lib/utils";
 import { getDashboard } from "@/modules/dashboard/service";
 
@@ -150,7 +151,7 @@ export default async function DashboardPage() {
                       <div>
                         <p className="font-medium">{item.text}</p>
                         <Link
-                          href={`/rodadas/${item.roundId}` as Route}
+                          href={roundTabHref(item.roundId, "professores")}
                           className="text-primary inline-flex min-h-11 items-center text-sm font-semibold underline"
                         >
                           {item.kind === "failed" ? "Revisar e reenviar" : "Abrir a rodada"}

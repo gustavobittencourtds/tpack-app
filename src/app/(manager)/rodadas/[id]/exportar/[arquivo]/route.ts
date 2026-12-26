@@ -1,9 +1,10 @@
 import { requireManager } from "@/lib/auth/guards";
 import { fileResponse, notFoundResponse } from "@/lib/download";
-import { roundAnswersCsv, roundStatisticsCsv } from "@/modules/reports/csv";
+import { roundAnswersCsv, roundStatisticsCsv, toCsv } from "@/modules/reports/csv";
 import { recordExport } from "@/modules/reports/export-log";
 import { filtersLabel, parseReportFilters } from "@/modules/reports/filters";
 import { roundReportPdf } from "@/modules/reports/pdf";
+import { researchCsv, researchDictionary } from "@/modules/reports/research";
 import { getRoundAnswersTable, getRoundReport } from "@/modules/reports/service";
 import { idSchema } from "@/modules/rounds/schemas";
 
@@ -40,6 +41,21 @@ export async function GET(request: Request, { params }: ExportContext) {
       const table = await getRoundAnswersTable(manager.schoolId, id.data);
       if (!table) return notFoundResponse();
       return respond(roundAnswersCsv(table), CSV);
+    }
+    case "pesquisa.csv": {
+      const table = await getRoundAnswersTable(manager.schoolId, id.data);
+      if (!table) return notFoundResponse();
+      return respond(researchCsv(table), CSV);
+    }
+    case "dicionario.csv": {
+      const table = await getRoundAnswersTable(manager.schoolId, id.data);
+      if (!table) return notFoundResponse();
+      // Só descreve as colunas, sem dados de ninguém: não entra no registro de exportações.
+      return fileResponse(
+        toCsv(researchDictionary(table)),
+        `rodada-${id.data.slice(-6)}-${arquivo}`,
+        CSV,
+      );
     }
     case "relatorio.pdf": {
       const report = await getRoundReport(manager.schoolId, id.data, filters);

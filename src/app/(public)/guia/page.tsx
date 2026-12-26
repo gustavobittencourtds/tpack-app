@@ -11,6 +11,7 @@ import {
 import type { Metadata } from "next";
 import Image from "next/image";
 import tpackFigure from "@/assets/tpack-original.png";
+import { CONSTRUCT_SUGGESTIONS } from "@/modules/reports/construct-suggestions";
 import { CONSTRUCT_DESCRIPTIONS } from "@/modules/reports/constructs";
 import { METRIC_TEXTS, interpret } from "@/modules/reports/interpretation";
 import { summarize } from "@/modules/reports/statistics";
@@ -27,6 +28,7 @@ const SECTIONS = [
   ["questionario", "O questionário"],
   ["metricas", "As métricas"],
   ["alertas", "Quando o relatório alerta"],
+  ["sugestoes", "Sugestões por construto"],
 ] as const;
 
 const CONSTRUCT_GROUPS = [
@@ -296,11 +298,52 @@ export default function GuidePage() {
           </ul>
         </section>
 
+        <section id="sugestoes">
+          <h2 className={sectionTitle}>Sugestões por construto</h2>
+          <p className="text-muted mt-4 max-w-3xl leading-relaxed">
+            Quando a nota de um construto fica abaixo de 3,5, o relatório mostra também uma sugestão
+            para ele. Esses textos foram escritos para o sistema, a partir das afirmações do
+            questionário e de estudos sobre formação de professores (Harris, Mishra e Koehler, 2009;
+            Jiménez Sierra e colegas, 2023; Fukaya e colegas, 2024; Tondeur e colegas, 2025). Eles
+            não fazem parte do TPACK.xs e são um ponto de partida, sem garantia de resultado.
+          </p>
+          <dl className="border-line bg-surface mt-8 rounded-[18px] border px-6">
+            {CONSTRUCT_GROUPS.flatMap((group) => group.items.map(([key]) => key)).map((key) => (
+              <div
+                key={key}
+                className="border-line flex flex-col gap-x-6 gap-y-1 border-b py-4 last:border-b-0 sm:flex-row"
+              >
+                <dt className="text-primary w-20 shrink-0 font-bold">{key}</dt>
+                <dd className="leading-relaxed first-letter:uppercase">
+                  {CONSTRUCT_SUGGESTIONS[key]}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
         <section className="text-muted text-sm">
           <h2 className="text-ink font-sans text-base font-semibold tracking-normal">
             Referências
           </h2>
           <ul className="mt-3 flex flex-col gap-2">
+            <li>
+              FUKAYA, T.; NAKAMURA, D.; KITAYAMA, Y.; NAKAGOSHI, T. A systematic review and
+              meta-analysis of intervention studies on mathematics and science pedagogical content
+              knowledge. Frontiers in Education, v. 9, 1435758, 2024.
+            </li>
+            <li>
+              HARRIS, J.; MISHRA, P.; KOEHLER, M. Teachers&apos; technological pedagogical content
+              knowledge and learning activity types: Curriculum-based technology integration
+              reframed. Journal of Research on Technology in Education, v. 41, n. 4, p. 393-416,
+              2009.
+            </li>
+            <li>
+              JIMÉNEZ SIERRA, Á. A.; ORTEGA IGLESIAS, J. M.; CABERO-ALMENARA, J.;
+              PALACIOS-RODRÍGUEZ, A. Development of the teacher&apos;s technological pedagogical
+              content knowledge (TPACK) from the Lesson Study: A systematic review. Frontiers in
+              Education, v. 8, 1078913, 2023.
+            </li>
             <li>
               MISHRA, P.; KOEHLER, M. J. Technological pedagogical content knowledge: A framework
               for teacher knowledge. Teachers College Record, v. 108, n. 6, p. 1017-1054, 2006.
@@ -310,6 +353,11 @@ export default function GuidePage() {
               Technological Pedagogical Content Knowledge (TPACK.xs) and comparing the factor
               structure of an integrative and a transformative model. Computers &amp; Education, v.
               157, 2020.
+            </li>
+            <li>
+              TONDEUR, J.; TREVISAN, O.; HOWARD, S. K.; VAN BRAAK, J. Preparing preservice teachers
+              to teach with digital technologies: An update of effective SQD-strategies. Computers
+              &amp; Education, v. 232, 105262, 2025.
             </li>
             <li>
               Figura do modelo TPACK: reproduzida com permissão do editor, © 2012 by tpack.org.

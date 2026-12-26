@@ -18,11 +18,13 @@ A v2 não tem uma API REST como a v1. As telas chamam o servidor por **server ac
 | `GET`, `POST` | `/api/auth/*`                              | Depende do endpoint           | Autenticação do Better Auth. Só os endpoints da tabela abaixo respondem. |
 | `GET`         | `/rodadas/[id]/exportar/estatisticas.csv`  | Gestor da escola da rodada    | Estatísticas por questão. Respeita os filtros da tela (`area`, `etapa`). |
 | `GET`         | `/rodadas/[id]/exportar/respostas.csv`     | Gestor da escola da rodada    | Uma linha por professor, com todas as respostas.                         |
+| `GET`         | `/rodadas/[id]/exportar/pesquisa.csv`      | Gestor da escola da rodada    | Respostas sem identificação direta, para JASP, SPSS ou R.                |
+| `GET`         | `/rodadas/[id]/exportar/dicionario.csv`    | Gestor da escola da rodada    | O significado de cada coluna do arquivo para pesquisa.                   |
 | `GET`         | `/rodadas/[id]/exportar/relatorio.pdf`     | Gestor da escola da rodada    | Relatório completo da rodada. Respeita os filtros.                       |
 | `GET`         | `/professores/[id]/exportar/respostas.csv` | Gestor da escola do professor | Histórico do professor em todas as rodadas.                              |
 | `GET`         | `/professores/[id]/exportar/respostas.pdf` | Gestor da escola do professor | O mesmo histórico, em PDF.                                               |
 
-As rotas de exportação devolvem `404` para id inválido, arquivo desconhecido ou rodada e professor de outra escola, e mandam para `/entrar` quem não entrou. Os arquivos saem com `Cache-Control: private, no-store`, porque têm dados pessoais. Cada arquivo entregue grava `DATA_EXPORTED` em `AuditLog`.
+As rotas de exportação devolvem `404` para id inválido, arquivo desconhecido ou rodada e professor de outra escola, e mandam para `/entrar` quem não entrou. Os arquivos saem com `Cache-Control: private, no-store`, porque têm dados pessoais. Cada arquivo entregue grava `DATA_EXPORTED` em `AuditLog`, menos o dicionário, que não tem dados de ninguém.
 
 ### Endpoints do Better Auth
 
