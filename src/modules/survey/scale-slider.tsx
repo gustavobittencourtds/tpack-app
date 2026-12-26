@@ -144,6 +144,14 @@ export function ScaleSlider({ id, label, value, isMissing, onChange }: ScaleSlid
           );
         })}
       </div>
+      {/* O enunciado já diz isso a leitores de tela. Aqui, quem olha a barra vê o sentido dela. */}
+      <div
+        aria-hidden="true"
+        className="text-muted flex justify-between gap-4 text-sm leading-tight"
+      >
+        <span>Discordo totalmente</span>
+        <span className="text-right">Concordo totalmente</span>
+      </div>
       {value === undefined ? (
         // Mesma altura dos botões de ajuste, para a tela não se mover quando a resposta chega.
         <div className="text-muted flex min-h-15 items-center justify-center gap-2 text-sm">
